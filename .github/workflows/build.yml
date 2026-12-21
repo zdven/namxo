@@ -23,7 +23,7 @@ jobs:
           mv templates ~/.local/share/godot/export_templates/4.4.1.stable
       - name: Configure Android
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "platforms;android-35" "build-tools;35.0.0"
           mkdir -p ~/.config/godot ~/.android build
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
@@ -35,6 +35,7 @@ jobs:
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
           python3 -c 'import pathlib; p=pathlib.Path("export_presets.cfg"); s=p.read_text(); s=s.replace("custom_template/debug=\"\"", "custom_template/debug=\""+str(pathlib.Path.home()/".local/share/godot/export_templates/4.4.1.stable/android_debug.apk")+"\""); p.write_text(s)'
           godot --headless --verbose --export-debug Android "$PWD/build/namxo.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/namxo.apk
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
