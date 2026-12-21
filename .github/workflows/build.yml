@@ -21,14 +21,20 @@ jobs:
           unzip -q Godot_v4.4.1-stable_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates
           mv templates ~/.local/share/godot/export_templates/4.4.1.stable
+      - uses: android-actions/setup-android@v3
       - name: Configure Android
         run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           mkdir -p ~/.config/godot ~/.android build
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
-          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
       - run: godot --headless --editor --import --quit
       - run: godot --headless --path . --quit-after 120
-      - run: godot --headless --export-debug Android build/namxo.apk
+      - run: godot --headless --verbose --export-debug Android build/namxo.apk
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
       - uses: actions/upload-artifact@v4
         with:
           name: namxo-debug
