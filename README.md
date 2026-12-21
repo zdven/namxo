@@ -1,1 +1,5 @@
 # namxo
+
+## Developers
+- zaidev
+- reyy
