@@ -199,8 +199,15 @@ func open(t: String):
 	screen = t
 	match t:
 		"menu":
-			center("XZSYNC",72,64)
-			center("THE ADVENTURE BEGINS",145,20)
+			var logo = TextureRect.new()
+			logo.texture = preload("res://art/boot.png")
+			logo.position = Vector2(245,0)
+			logo.size = Vector2(470,205)
+			logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ui.add_child(logo)
+			center("by xzsync",180,16)
 			button("PLAY",365,220,230,43,start)
 			button("SETTINGS",365,272,230,43,go.bind("settings"))
 			button("SHOP",365,324,230,43,go.bind("shop"))
