@@ -1,9 +1,9 @@
 config_version=5
 
 [application]
-config/name="namxo by xzsync"
+config/name="NAMXO 3D"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-run/main_scene="res://main.tscn"
+run/main_scene="res://moonwood/moonwood.tscn"
 boot_splash/show_image=true
 boot_splash/image="res://art/boot.png"
 boot_splash/bg_color=Color(0.0431373, 0.0509804, 0.0980392, 1)
@@ -14,6 +14,8 @@ boot_splash/use_filter=true
 window/size/viewport_width=960
 window/size/viewport_height=540
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
 
 [rendering]
 textures/vram_compression/import_etc2_astc=true
