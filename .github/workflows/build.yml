@@ -28,15 +28,19 @@ jobs:
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug" -keyalg RSA -keysize 2048 -validity 10000
           printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
       - run: godot --headless --editor --import --quit
-      - run: godot --headless --path . --script res://moonwood/smoke.gd
+      - name: Test offline gameplay and input
+        run: |
+          for script in moonwood/smoke.gd castle/test_controls.gd castle/progression_smoke.gd castle/castle_smoke.gd; do
+            timeout 90 godot --headless --path . --script "res://$script"
+          done
       - name: Export Android
         run: |
           test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/.android/debug.keystore" > ~/.config/godot/editor_settings-4.4.tres
           python3 -c 'import pathlib; p=pathlib.Path("export_presets.cfg"); s=p.read_text(); s=s.replace("custom_template/debug=\"\"", "custom_template/debug=\""+str(pathlib.Path.home()/".local/share/godot/export_templates/4.4.1.stable/android_debug.apk")+"\""); p.write_text(s)'
           "$ANDROID_HOME/platform-tools/adb" start-server
-          godot --headless --verbose --export-debug Android "$PWD/build/namxo-3d.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/namxo-3d.apk
+          godot --headless --verbose --export-debug Android "$PWD/build/namxo-castle.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/namxo-castle.apk
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
@@ -45,10 +49,10 @@ jobs:
         if: failure()
         run: |
           mkdir -p build
-          godot --headless --export-pack Android "$PWD/build/namxo-3d.pck"
+          godot --headless --export-pack Android "$PWD/build/namxo-castle.pck"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: namxo-3d-debug
+          name: namxo-castle-debug
           path: build/
           if-no-files-found: error

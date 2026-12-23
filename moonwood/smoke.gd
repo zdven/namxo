@@ -36,7 +36,7 @@ func _key(code: Key, pressed: bool) -> void:
 	Input.parse_input_event(e)
 
 func _run() -> void:
-	var main_scene := str(ProjectSettings.get_setting("application/run/main_scene"))
+	var main_scene := "res://moonwood/moonwood.tscn"
 	var game = load(main_scene).instantiate()
 	root.add_child(game)
 	await _frames(7)

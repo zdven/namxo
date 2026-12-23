@@ -2,8 +2,9 @@ config_version=5
 
 [application]
 config/name="NAMXO 3D"
+config/icon="res://castle/icons/traveler.svg"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-run/main_scene="res://moonwood/moonwood.tscn"
+run/main_scene="res://castle/stage.tscn"
 boot_splash/show_image=true
 boot_splash/image="res://art/boot.png"
 boot_splash/bg_color=Color(0.0431373, 0.0509804, 0.0980392, 1)
