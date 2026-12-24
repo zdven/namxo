@@ -46,6 +46,7 @@ public final class BossEncounter {
     }
     public Vector3 position(){return location;}
     public boolean alive(){return !slain;}
+    public void restoreDefeated(){slain=true;active=false;health=0;}
     public float health(){return health;}
     public float maxHealth(){return 900f;}
     public int phase(){return stage;}
