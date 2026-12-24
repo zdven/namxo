@@ -46,6 +46,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private SpriteBatch sprites;
     private ShapeRenderer shapes;
     private CultivatorAvatar avatar;
+    private AtmosphericWorld atmosphericWorld;
     private float avatarFacing;
     private boolean avatarMoving;
     private ModelInstance ground;
@@ -108,9 +109,9 @@ public final class NamxoGame extends ApplicationAdapter {
         builder=new ModelBuilder();
         batch=new ModelBatch();
         lights=new Environment();
-        lights.set(new ColorAttribute(ColorAttribute.AmbientLight,0.42f,0.44f,0.62f,1));
-        lights.add(new DirectionalLight().set(0.9f,0.88f,1f,-0.6f,-0.9f,-0.4f));
-        camera=new PerspectiveCamera(67,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
+        lights.set(new ColorAttribute(ColorAttribute.AmbientLight,0.55f,0.52f,0.48f,1));
+        lights.add(new DirectionalLight().set(1f,0.90f,0.77f,-0.52f,-0.84f,-0.38f));
+        camera=new PerspectiveCamera(60,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
         camera.near=0.1f;
         camera.far=250;
         sprites=new SpriteBatch();
@@ -126,6 +127,7 @@ public final class NamxoGame extends ApplicationAdapter {
         gold=save.getInteger("gold",0);
         kills=save.getInteger("kills",0);
         avatar=new CultivatorAvatar();
+        atmosphericWorld=new AtmosphericWorld();
         treeTrunk=createBox(0.35f,2.8f,0.35f,Color.valueOf("403546"));
         treeTop=createSphere(3.4f,Color.valueOf("334f57"));
         stone=createBox(1.5f,2.4f,1.5f,Color.valueOf("626179"));
@@ -647,15 +649,17 @@ public final class NamxoGame extends ApplicationAdapter {
             }
         }
         avatar.move(avatarFacing,avatarMoving);
-        camera.position.set(pos.x+MathUtils.sin(camYaw)*11+combatEffects.shake(),6+camPitch*7,pos.z+MathUtils.cos(camYaw)*11);
+        float distance=inSecretRealm?7.3f:6.8f;
+        camera.position.set(pos.x+MathUtils.sin(camYaw)*distance+combatEffects.shake(),2.2f+camPitch*5.4f,pos.z+MathUtils.cos(camYaw)*distance);
         camera.lookAt(pos.x,1.15f,pos.z);
         camera.up.set(Vector3.Y);
         camera.update();
         Gdx.gl.glViewport(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
-        Gdx.gl.glClearColor(0.075f,0.075f,0.16f,1);
+        Gdx.gl.glClearColor(0.33f,0.37f,0.40f,1);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         batch.begin(camera);
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
+        atmosphericWorld.render(batch,lights,pos,drawRange,objectDensity);
         if(inSecretRealm){
             batch.render(secretGround,lights);
             secretAltar.transform.idt().translate(0,1.4f+MathUtils.sin(time*2.5f)*.13f,-75).rotate(Vector3.Y,time*36f);
@@ -683,7 +687,7 @@ public final class NamxoGame extends ApplicationAdapter {
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
-            if(t.kind==0&&++sceneryIndex%100>=Math.round(objectDensity*100))continue;
+            if(t.kind==0)continue;
             if(t.pos.dst2(pos)>drawRange*drawRange)continue;
             batch.render(t.model,lights);
         }
@@ -698,9 +702,9 @@ public final class NamxoGame extends ApplicationAdapter {
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
         shapes.setColor(0.045f,0.055f,0.12f,0.85f);
-        shapes.rect(0,h-100,w,100);
-        shapes.setColor(Color.valueOf("7d314c"));shapes.rect(25,h-55,225*hp/100f,13);
-        shapes.setColor(Color.valueOf("5479b9"));shapes.rect(25,h-77,225*qi/100f,10);
+        shapes.rect(0,h-73,w,73);
+        shapes.setColor(Color.valueOf("7d314c"));shapes.rect(20,h-40,170*hp/100f,8);
+        shapes.setColor(Color.valueOf("5479b9"));shapes.rect(20,h-57,170*qi/100f,7);
         round(w*0.14f,h*0.18f,57,new Color(0.14f,0.15f,0.25f,0.6f));
         round(w*0.14f+joyX*30,h*0.18f+joyY*30,26,new Color(0.46f,0.45f,0.68f,0.72f));
         round(w*0.91f,h*0.28f,48,new Color(0.48f,0.24f,0.4f,0.78f));
@@ -722,14 +726,14 @@ public final class NamxoGame extends ApplicationAdapter {
         shapes.end();
         sprites.begin();
         font.setColor(Color.WHITE);
-        font.draw(sprites,"NAMXO 3D  |  "+zones[zone()],20,h-14);
+        font.draw(sprites,"NAMXO  /  "+zones[zone()],20,h-13);
         font.draw(sprites,"SETTINGS [F3]",w-150,h-18);
         font.draw(sprites,"CREDITS [C]",w-290,h-18);
         if(showFps)font.draw(sprites,"FPS "+Gdx.graphics.getFramesPerSecond(),w-150,h-46);
-        font.draw(sprites,"HP  "+(int)hp+" / 100",260,h-43);
-        font.draw(sprites,"QI  "+(int)qi+" / 100",260,h-69);
-        font.draw(sprites,"Realm "+realm+"   Gold "+gold+"   Souls "+kills,25,h-100);
-        font.draw(sprites,"CHAPTER "+chapter+"  -  "+notice,25,h-125);
+        font.draw(sprites,"HP "+(int)hp,200,h-38);
+        font.draw(sprites,"QI "+(int)qi,200,h-57);
+        font.draw(sprites,"Realm "+realm+"  /  Gold "+gold+"  /  Souls "+kills,20,h-88);
+        font.draw(sprites,"CHAPTER "+chapter+"  -  "+notice,20,h-108);
         font.draw(sprites,"ATTACK",w*0.877f,h*0.28f);
         font.draw(sprites,"DODGE",w*0.867f,h*0.105f);
         font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
@@ -742,8 +746,8 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,ultimateCooldown>0?"ULT "+(int)Math.ceil(ultimateCooldown):"ULT T",w*.417f,h*.12f);
         if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN - PHASE "+boss.phase()+(boss.warning()?"  INCOMING ATTACK!":""),w*.3f,h*.86f);
         font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
-        font.draw(sprites,"WASD | V Meditate | F Explore / Realm | B Evolve Root | Q Rift | R Swords",22,20);
-        font.draw(sprites,"Root "+journey.spiritRoot()+" Lv"+journey.evolutionLevel()+" | Essence "+journey.spiritEssence()+" | Fortune "+journey.fortuneScore()+" | Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.30f,h-103);
+        if(Gdx.app.getType()!=com.badlogic.gdx.Application.ApplicationType.Android)font.draw(sprites,"WASD  /  V Meditate  /  F Explore  /  B Root  /  Q Rift  /  R Swords",20,20);
+        font.draw(sprites,"Root "+journey.spiritRoot()+" Lv"+journey.evolutionLevel()+"  /  Fortune "+journey.fortuneScore()+"  /  Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.35f,h-88);
         if(inSecretRealm)font.draw(sprites,"SECRET REALM: Defeat wardens - return to altar and press F",w*.27f,h*.78f);
         if(journey.meditating())font.draw(sprites,"MEDITATION "+(int)(journey.meditationProgress()*100)+"% - Stay still",w*.32f,h*.73f);
         if(!panel.isEmpty()){
@@ -771,5 +775,6 @@ public final class NamxoGame extends ApplicationAdapter {
         if(shapes!=null)shapes.dispose();
         for(Model m:models)m.dispose();
         if(avatar!=null)avatar.dispose();
+        if(atmosphericWorld!=null)atmosphericWorld.dispose();
     }
 }
