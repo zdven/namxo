@@ -73,6 +73,11 @@ public final class NamxoGame extends ApplicationAdapter {
     private float audioCooldown;
     private SynthAudio sound;
     private CombatEffects combatEffects;
+    private CultivationJourney journey;
+    private Model shrineModel;
+    private final Array<ModelInstance> shrineVisuals=new Array<>();
+    private boolean touchedMeditate,touchedDiscover;
+    private float meditationPulse;
     private Preferences save;
     private final String[] zones={"MOONLIT FOREST","HEAVENLY SECT","CRIMSON CASTLE","ANCIENT CAVES","FROZEN PEAKS","DEMON REALM"};
     private final Color[] zoneColors={Color.valueOf("263a42"),Color.valueOf("566174"),Color.valueOf("544054"),Color.valueOf("353548"),Color.valueOf("657c8d"),Color.valueOf("4d253b")};
@@ -161,6 +166,14 @@ public final class NamxoGame extends ApplicationAdapter {
         flyingSword=new FlyingSwordSkill();
         boss=new BossEncounter();
         bossRewarded=save.getBoolean("boss_defeated",false);
+        journey=new CultivationJourney(save);
+        shrineModel=createSphere(1.15f,Color.valueOf("a1a6d9"));
+        for(int i=0;i<journey.shrineCount();i++){
+            ModelInstance m=new ModelInstance(shrineModel);
+            Vector3 location=journey.shrine(i);
+            m.transform.setToTranslation(location.x,1.1f,location.z);
+            shrineVisuals.add(m);
+        }
         sound=new SynthAudio();
         sound.start();
         Gdx.input.setCatchKey(Input.Keys.BACK,true);
@@ -223,6 +236,54 @@ public final class NamxoGame extends ApplicationAdapter {
         damageBoss(230+realm*35,12f);
         save.putInteger("gold",gold).putInteger("kills",kills).flush();
         notice="ULTIMATE - CELESTIAL DOMINION";
+    }
+    private void grantJourneyReward(CultivationJourney.Reward reward){
+        if(reward==null)return;
+        xp+=reward.xp;
+        gold+=reward.gold;
+        qi=Math.min(100,qi+reward.qi);
+        notice=reward.name+" +"+reward.xp+" XP +"+reward.gold+" gold";
+        if(xp>=realm*50){
+            xp-=realm*50;
+            realm++;
+            hp=100;
+            qi=100;
+            combatEffects.ascend(pos);
+            sound.effect(3);
+            notice="BREAKTHROUGH! Realm "+realm+" - "+reward.name;
+        }
+        save.putInteger("gold",gold).putInteger("realm",realm).flush();
+    }
+    private void meditationToggle(){
+        if(!panel.isEmpty())return;
+        if(journey.meditating()){
+            journey.stopMeditating();
+            notice="Meditation ended";
+            return;
+        }
+        if(boss.engaged()){
+            notice="Cannot meditate while fighting the boss";
+            return;
+        }
+        for(Thing t:things){
+            if(t.kind==2&&t.health>0&&t.pos.dst2(pos)<25){
+                notice="Find a safe location before meditating";
+                return;
+            }
+        }
+        journey.startMeditating();
+        avatarMoving=false;
+        notice="Meditating - gather spiritual Qi";
+        sound.effect(3);
+    }
+    private void discoverFortune(){
+        if(!panel.isEmpty()||journey.meditating())return;
+        CultivationJourney.Reward r=journey.discover(pos);
+        if(r!=null){
+            grantJourneyReward(r);
+            combatEffects.ascend(pos);
+            sound.effect(3);
+        }else notice="Explore and search near ancient glowing shrines";
     }
     private void attack() {
         if(attackTimer>0.03f||qi<5||!panel.isEmpty())return;
@@ -360,6 +421,14 @@ public final class NamxoGame extends ApplicationAdapter {
         if(Gdx.input.isKeyPressed(Input.Keys.S))y-=1;
         float l=(float)Math.sqrt(x*x+y*y);
         if(l>1){x/=l;y/=l;}
+        if(action(Input.Keys.V,touchedMeditate))meditationToggle();
+        if(action(Input.Keys.F,touchedDiscover))discoverFortune();
+        if(journey.meditating()){
+            avatarMoving=false;
+            joyX=joyY=0;
+            qi=Math.min(100,qi+dt*2.8f);
+            return;
+        }
         if(action(Input.Keys.SPACE,touchedAttack))attack();
         if(action(Input.Keys.Q,touchedRift))castRift();
         if(action(Input.Keys.R,touchedSword))castFlyingSword();
@@ -429,6 +498,7 @@ public final class NamxoGame extends ApplicationAdapter {
     }
     private void touch() {
         touchedAttack=touchedDodge=touchedJump=touchedTalk=touchedRift=touchedSword=touchedUltimate=false;
+        touchedMeditate=touchedDiscover=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         if(Gdx.input.justTouched()){
             float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
@@ -455,6 +525,10 @@ public final class NamxoGame extends ApplicationAdapter {
                 joystickPointer=i;
                 joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
                 joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
+            } else if(x>w*.34f&&x<w*.48f&&y>h*.21f&&y<h*.34f){
+                touchedMeditate=true;
+            } else if(x>w*.34f&&x<w*.48f&&y>h*.06f&&y<h*.19f){
+                touchedDiscover=true;
             } else if(x>w*.38f&&x<w*.49f&&y>h*.055f&&y<h*.19f){
                 touchedUltimate=true;
             } else if(x>w*.50f&&x<w*.61f&&y>h*.055f&&y<h*.19f){
@@ -489,6 +563,8 @@ public final class NamxoGame extends ApplicationAdapter {
         ultimateTimer=Math.max(0,ultimateTimer-dt);
         if(flyingSword.update(dt))resolveSword();
         combatEffects.update(dt);
+        CultivationJourney.Reward meditationReward=journey.updateMeditation(dt,pos);
+        if(meditationReward!=null){grantJourneyReward(meditationReward);combatEffects.ascend(pos);sound.effect(3);}
         touch();
         input(dt);
         for(Thing t:things) {
@@ -522,6 +598,15 @@ public final class NamxoGame extends ApplicationAdapter {
         combatEffects.render(batch,lights,pos,time);
         flyingSword.render(batch,lights,time);
         boss.render(batch,lights,time);
+        for(int i=0;i<shrineVisuals.size;i++){
+            if(journey.shrineFound(i))continue;
+            ModelInstance m=shrineVisuals.get(i);
+            Vector3 location=journey.shrine(i);
+            if(location.dst2(pos)>drawRange*drawRange)continue;
+            m.transform.idt().translate(location.x,1.15f+MathUtils.sin(time*2+i)*.22f,location.z)
+                .rotate(Vector3.Y,time*35f);
+            batch.render(m,lights);
+        }
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
@@ -552,6 +637,8 @@ public final class NamxoGame extends ApplicationAdapter {
         round(w*0.65f,h*0.29f,35,new Color(0.40f,0.22f,0.55f,0.85f));
         round(w*0.55f,h*0.12f,35,new Color(0.26f,0.37f,0.55f,0.83f));
         round(w*0.44f,h*0.12f,35,new Color(0.48f,0.24f,0.44f,0.83f));
+        round(w*.40f,h*.28f,31,new Color(.23f,.40f,.48f,.82f));
+        round(w*.40f,h*.115f,31,new Color(.42f,.37f,.25f,.82f));
         if(boss.engaged()){
             shapes.setColor(Color.DARK_GRAY);shapes.rect(w*.27f,h*.80f,w*.46f,16);
             shapes.setColor(boss.phase()==2?Color.valueOf("a43f85"):Color.valueOf("8f5075"));
@@ -573,12 +660,16 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,"DODGE",w*0.867f,h*0.105f);
         font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
         font.draw(sprites,"TALK",w*0.745f,h*0.29f);
+        font.draw(sprites,journey.meditating()?"STOP V":"MEDIT V",w*.367f,h*.28f);
+        font.draw(sprites,"FIND F",w*.375f,h*.115f);
         font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
         font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
         font.draw(sprites,ultimateCooldown>0?"ULT "+(int)Math.ceil(ultimateCooldown):"ULT T",w*.417f,h*.12f);
         if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN - PHASE "+boss.phase()+(boss.warning()?"  INCOMING ATTACK!":""),w*.3f,h*.86f);
         font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
-        font.draw(sprites,"WASD move   Q Rift   R Flying Swords   T Ultimate (Realm 2)   E talk   I inventory",22,20);
+        font.draw(sprites,"WASD move | V meditate | F discover | Q Rift | R Swords | T Ultimate",22,20);
+        font.draw(sprites,"Inheritances "+journey.discovered()+"/"+journey.shrineCount()+"  Luck "+journey.luckyFinds()+"  Meditation "+journey.meditationCycles(),w*.30f,h-103);
+        if(journey.meditating())font.draw(sprites,"MEDITATION "+(int)(journey.meditationProgress()*100)+"% - Stay still",w*.32f,h*.73f);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
             for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*0.26f,h*0.69f-i*32);
