@@ -45,9 +45,9 @@ public final class NamxoGame extends ApplicationAdapter {
     private BitmapFont font;
     private SpriteBatch sprites;
     private ShapeRenderer shapes;
-    private ModelInstance hero;
-    private ModelInstance cape;
-    private ModelInstance sword;
+    private CultivatorAvatar avatar;
+    private float avatarFacing;
+    private boolean avatarMoving;
     private ModelInstance ground;
     private ModelInstance[] regionTiles;
     private Model treeTrunk, treeTop, stone, demon, villager, crystal;
@@ -111,9 +111,7 @@ public final class NamxoGame extends ApplicationAdapter {
         realm=save.getInteger("realm",1);
         gold=save.getInteger("gold",0);
         kills=save.getInteger("kills",0);
-        hero=new ModelInstance(createBox(0.75f,1.25f,0.52f,Color.valueOf("494061")));
-        cape=new ModelInstance(createBox(0.86f,1.12f,0.08f,Color.valueOf("211d32")));
-        sword=new ModelInstance(createBox(0.12f,0.12f,1.5f,Color.valueOf("c3d4ed")));
+        avatar=new CultivatorAvatar();
         treeTrunk=createBox(0.35f,2.8f,0.35f,Color.valueOf("403546"));
         treeTop=createSphere(3.4f,Color.valueOf("334f57"));
         stone=createBox(1.5f,2.4f,1.5f,Color.valueOf("626179"));
@@ -252,7 +250,8 @@ public final class NamxoGame extends ApplicationAdapter {
         float dz=(x*MathUtils.sin(camYaw)-y*MathUtils.cos(camYaw))*speed*dt;
         pos.x=MathUtils.clamp(pos.x+dx,-95,95);
         pos.z=MathUtils.clamp(pos.z+dz,-32,95);
-        if(l>0.1f){hero.transform.setToRotation(Vector3.Y,(float)Math.toDegrees(Math.atan2(-dx,-dz)));}
+        avatarMoving=l>0.1f;
+        if(avatarMoving)avatarFacing=(float)Math.toDegrees(Math.atan2(-dx,-dz));
         qi=Math.min(100,qi+dt*4);
         stamina=Math.min(100,stamina+dt*9);
         if(attackTimer>0)attackTimer-=dt;
@@ -357,10 +356,7 @@ public final class NamxoGame extends ApplicationAdapter {
             if(d<=1.3f){hp-=dt*5; if(hp<=0){hp=100;pos.set(0,0,0);notice="Reborn at the Moonlit Forest";sound.effect(3);}}
             t.model.transform.setToTranslation(t.pos.x,0.9f+MathUtils.sin(time*2+t.pos.x)*0.15f,t.pos.z);
         }
-        float bob=MathUtils.sin(time*8)*0.035f;
-        hero.transform.setTranslation(pos.x,0.9f+bob+MathUtils.sin(hitTimer*9)*0.45f,pos.z);
-        cape.transform.setToTranslation(pos.x,0.85f+bob,pos.z+0.36f).rotate(Vector3.X,MathUtils.sin(time*3)*6);
-        sword.transform.setToTranslation(pos.x+0.65f,1.05f+bob,pos.z-0.25f).rotate(Vector3.Y,attackTimer>0?MathUtils.sin(attackTimer*9)*90:0);
+        avatar.move(avatarFacing,avatarMoving);
         camera.position.set(pos.x+MathUtils.sin(camYaw)*11,6+camPitch*7,pos.z+MathUtils.cos(camYaw)*11);
         camera.lookAt(pos.x,1.15f,pos.z);
         camera.up.set(Vector3.Y);
@@ -370,9 +366,7 @@ public final class NamxoGame extends ApplicationAdapter {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         batch.begin(camera);
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
-        batch.render(hero,lights);
-        batch.render(cape,lights);
-        batch.render(sword,lights);
+        avatar.render(batch,lights,pos,time,attackTimer);
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
@@ -438,5 +432,6 @@ public final class NamxoGame extends ApplicationAdapter {
         if(sprites!=null)sprites.dispose();
         if(shapes!=null)shapes.dispose();
         for(Model m:models)m.dispose();
+        if(avatar!=null)avatar.dispose();
     }
 }
