@@ -239,8 +239,9 @@ public final class NamxoGame extends ApplicationAdapter {
         if(action(Input.Keys.E,touchedTalk))interact();
         if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;sound.effect(2);}
         if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
+        if(Gdx.input.isKeyJustPressed(Input.Keys.C))toggleCredits();
         if(Gdx.input.isKeyJustPressed(Input.Keys.F3)||Gdx.input.isKeyJustPressed(Input.Keys.O))toggleSettings();
-        if(panel.startsWith("VIDEO SETTINGS"))return;
+        if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS"))return;
         if(Gdx.input.isKeyJustPressed(Input.Keys.I))panel=panel.isEmpty()?"INVENTORY\nSpirit Stones: "+gold+"\nEquipment: Starter Sword\nSoul Essence: "+kills+"\nPress I to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nPress K to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.M))panel=panel.isEmpty()?"WORLD MAP\nMoonlit Forest | Heavenly Sect | Crimson Castle\nAncient Caves | Frozen Peaks | Demon Realm\nPress M to close":"";
@@ -273,6 +274,10 @@ public final class NamxoGame extends ApplicationAdapter {
         save.putInteger("quality",quality).putInteger("fps_index",fpsIndex)
             .putBoolean("show_fps",showFps).flush();
     }
+    private void toggleCredits(){
+        if(panel.startsWith("CREDITS")){panel="";return;}
+        panel="CREDITS\\nNAMXO — Fan Project\\nzaidev — Creator / Developer\\nreyy — Development collaborator\\nSource: Renegade Immortal / Xian Ni\\nOriginal novel: Er Gen\\nDonghua art, characters and music: respective rights holders\\nUnofficial personal, non-commercial fan prototype\\nNo endorsement or license implied\\nC / tap CREDITS to close";
+    }
     private void toggleSettings(){
         if(panel.startsWith("VIDEO SETTINGS"))panel="";
         else panel=settingsText();
@@ -304,6 +309,9 @@ public final class NamxoGame extends ApplicationAdapter {
                 if(row>=1.75f&&row<2.8f){nextQuality();return;}
                 if(row>=2.8f&&row<4.25f){showFps=!showFps;applyVideoSettings();panel=settingsText();return;}
                 if(touchX>w*0.76f||touchY<h*0.24f){panel="";return;}
+            } else if(touchX>w-280&&touchX<w-120&&touchY>h-70){
+                toggleCredits();
+                return;
             } else if(touchX>w-112&&touchY>h-115){
                 toggleSettings();
                 return;
@@ -333,7 +341,7 @@ public final class NamxoGame extends ApplicationAdapter {
                 lastCamY=y;
             }
         }
-        if(panel.startsWith("VIDEO SETTINGS")){joyX=joyY=0;joystickPointer=-1;cameraPointer=-1;return;}
+        if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS")){joyX=joyY=0;joystickPointer=-1;cameraPointer=-1;return;}
         if(joystickPointer==-1){joyX=joyY=0;}
         if(oldJoy!=-1&&joystickPointer==-1)audioCooldown=0;
     }
@@ -398,6 +406,7 @@ public final class NamxoGame extends ApplicationAdapter {
         font.setColor(Color.WHITE);
         font.draw(sprites,"NAMXO 3D  |  "+zones[zone()],20,h-14);
         font.draw(sprites,"SETTINGS [F3]",w-150,h-18);
+        font.draw(sprites,"CREDITS [C]",w-290,h-18);
         if(showFps)font.draw(sprites,"FPS "+Gdx.graphics.getFramesPerSecond(),w-150,h-46);
         font.draw(sprites,"HP  "+(int)hp+" / 100",260,h-43);
         font.draw(sprites,"QI  "+(int)qi+" / 100",260,h-69);
