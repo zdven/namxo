@@ -39,7 +39,8 @@ public final class BossEncounter {
             new Material(ColorAttribute.createDiffuse(Color.valueOf("d88ad9"))),fmt);
         Model claws=b.createCone(.42f,1.15f,.38f,10,
             new Material(ColorAttribute.createDiffuse(Color.valueOf("9c89b4"))),fmt);
-        models.add(shell,skull,horns,sigil,claws);
+        models.add(shell,skull,horns,sigil);
+        models.add(claws);
         for(int i=0;i<5;i++)body.add(new ModelInstance(models.get(i)));
         for(int i=0;i<glyphs.length;i++)glyphs[i]=new ModelInstance(sigil);
         for(int i=0;i<spikes.length;i++)spikes[i]=new ModelInstance(claws);
