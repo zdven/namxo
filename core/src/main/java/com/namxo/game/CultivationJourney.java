@@ -167,10 +167,12 @@ public final class CultivationJourney {
             xp+=Math.round(18*cultivationMultiplier());
             gold=4;
             luckyFinds++;
+            if(random.nextFloat()<.42f)spiritEssence++;
             message="Fortunate insight during meditation";
         }
         lastEvent=message;
         storage.putInteger("meditation_cycles",meditationCycles)
+            .putInteger("spirit_essence",spiritEssence)
             .putInteger("lucky_finds",luckyFinds).flush();
         return new Reward(xp,gold,qi,message);
     }
