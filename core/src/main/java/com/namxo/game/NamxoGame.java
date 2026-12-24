@@ -366,7 +366,7 @@ public final class NamxoGame extends ApplicationAdapter {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         batch.begin(camera);
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
-        avatar.render(batch,lights,pos,time,attackTimer);
+        avatar.render(batch,lights,pos,time,attackTimer,dodgeTimer,hitTimer,dt);
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
