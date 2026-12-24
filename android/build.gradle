@@ -1,4 +1,5 @@
 plugins { id 'com.android.application' }
+configurations { natives }
 android {
     namespace 'com.namxo.game'
     compileSdk 35
@@ -6,8 +7,13 @@ android {
         applicationId 'com.namxo.game'
         minSdk 24
         targetSdk 28
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.1.1'
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDirs += [file("$buildDir/generated/jniLibs")]
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -18,6 +24,30 @@ android {
 dependencies {
     implementation project(':core')
     implementation "com.badlogicgames.gdx:gdx-backend-android:$gdxVersion"
-    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
-    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64"
+}
+tasks.register('copyAndroidNatives') {
+    inputs.files(configurations.natives)
+    outputs.dir(file("$buildDir/generated/jniLibs"))
+    doLast {
+        def destination = file("$buildDir/generated/jniLibs")
+        delete destination
+        ['armeabi-v7a','arm64-v8a','x86_64'].each { abi ->
+            def jar = configurations.natives.files.find { it.name.endsWith('natives-' + abi + '.jar') }
+            if (jar == null) throw new GradleException('Missing native dependency for ' + abi)
+            copy {
+                from zipTree(jar)
+                into new File(destination, abi)
+                include '*.so'
+            }
+            if (!new File(destination, abi + '/libgdx.so').isFile()) {
+                throw new GradleException('Missing libgdx.so for ' + abi)
+            }
+        }
+    }
+}
+tasks.named('preBuild') {
+    dependsOn tasks.named('copyAndroidNatives')
 }
