@@ -7,7 +7,7 @@ public class AndroidLauncher extends AndroidApplication {
         super.onCreate(savedInstanceState);
         AndroidApplicationConfiguration c = new AndroidApplicationConfiguration();
         c.useImmersiveMode = true;
-        c.useWakelock = true;
+        c.useWakelock = false;
         initialize(new NamxoGame(), c);
     }
 }
