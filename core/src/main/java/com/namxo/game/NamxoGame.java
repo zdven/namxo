@@ -78,6 +78,9 @@ public final class NamxoGame extends ApplicationAdapter {
     private final Array<ModelInstance> shrineVisuals=new Array<>();
     private boolean touchedMeditate,touchedDiscover;
     private float meditationPulse;
+    private boolean inSecretRealm,touchedEvolve;
+    private ModelInstance secretGround,secretAltar,secretEntrance;
+    private final Vector3 returnLocation=new Vector3();
     private Preferences save;
     private final String[] zones={"MOONLIT FOREST","HEAVENLY SECT","CRIMSON CASTLE","ANCIENT CAVES","FROZEN PEAKS","DEMON REALM"};
     private final Color[] zoneColors={Color.valueOf("263a42"),Color.valueOf("566174"),Color.valueOf("544054"),Color.valueOf("353548"),Color.valueOf("657c8d"),Color.valueOf("4d253b")};
@@ -168,6 +171,13 @@ public final class NamxoGame extends ApplicationAdapter {
         bossRewarded=save.getBoolean("boss_defeated",false);
         journey=new CultivationJourney(save);
         shrineModel=createSphere(1.15f,Color.valueOf("a1a6d9"));
+        secretGround=new ModelInstance(createBox(52,.55f,52,Color.valueOf("28233e")));
+        secretGround.transform.setToTranslation(0,-.34f,-75);
+        secretAltar=new ModelInstance(createSphere(2.2f,Color.valueOf("9d75ce")));
+        secretEntrance=new ModelInstance(createSphere(2.2f,Color.valueOf("8d6ac0")));
+        npc(demon,-5,-81,2,"Ancient Trial Warden");
+        npc(demon,5,-83,2,"Void Trial Warden");
+        npc(demon,7,-73,2,"Immortal Trial Warden");
         for(int i=0;i<journey.shrineCount();i++){
             ModelInstance m=new ModelInstance(shrineModel);
             Vector3 location=journey.shrine(i);
@@ -276,8 +286,56 @@ public final class NamxoGame extends ApplicationAdapter {
         notice="Meditating - gather spiritual Qi";
         sound.effect(3);
     }
+    private void evolveRoot(){
+        if(!panel.isEmpty()||journey.meditating()||inSecretRealm)return;
+        if(!journey.canEvolve()){
+            notice="ROOT EVOLUTION requires "+journey.evolutionCost()+" essence. Have "+journey.spiritEssence();
+            return;
+        }
+        if(journey.evolve()){
+            combatEffects.ascend(pos);
+            sound.effect(3);
+            notice="AWAKENING! Spirit root evolved to "+journey.spiritRoot()+" Lv."+journey.evolutionLevel();
+        }
+    }
+    private void enterOrLeaveSecret(){
+        if(inSecretRealm){
+            if(pos.dst2(new Vector3(0,0,-75))>30.25f){
+                notice="Return to the central trial altar";
+                return;
+            }
+            boolean guardianAlive=false;
+            for(Thing t:things){
+                if(t.kind==2&&t.health>0&&t.pos.z< -48f){guardianAlive=true;break;}
+            }
+            if(guardianAlive){
+                notice="Defeat the three Trial Wardens to complete the secret realm";
+                return;
+            }
+            CultivationJourney.Reward reward=journey.secretTrial(journey.secretEntrance(),realm);
+            if(reward!=null){grantJourneyReward(reward);combatEffects.ascend(pos);}
+            pos.set(returnLocation);
+            inSecretRealm=false;
+            notice=reward!=null?"SECRET REALM COMPLETED - "+reward.name:"Returned from the secret realm";
+            sound.effect(3);
+            return;
+        }
+        if(journey.nearSecret(pos)&&!journey.secretTrialCompleted()){
+            if(realm<2){notice="Secret Realm requires Realm 2 cultivation";return;}
+            returnLocation.set(pos);
+            pos.set(0,0,-75);
+            inSecretRealm=true;
+            notice="SECRET REALM - defeat the three Trial Wardens, then activate altar";
+            combatEffects.rift(pos);
+            sound.effect(4);
+        }
+    }
     private void discoverFortune(){
         if(!panel.isEmpty()||journey.meditating())return;
+        if(inSecretRealm||journey.nearSecret(pos)){
+            enterOrLeaveSecret();
+            return;
+        }
         CultivationJourney.Reward r=journey.discover(pos);
         if(r!=null){
             grantJourneyReward(r);
@@ -423,6 +481,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(l>1){x/=l;y/=l;}
         if(action(Input.Keys.V,touchedMeditate&&Gdx.input.justTouched()))meditationToggle();
         if(action(Input.Keys.F,touchedDiscover&&Gdx.input.justTouched()))discoverFortune();
+        if(action(Input.Keys.B,touchedEvolve&&Gdx.input.justTouched()))evolveRoot();
         if(journey.meditating()){
             avatarMoving=false;
             joyX=joyY=0;
@@ -440,7 +499,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(Gdx.input.isKeyJustPressed(Input.Keys.F3)||Gdx.input.isKeyJustPressed(Input.Keys.O))toggleSettings();
         if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS"))return;
         if(Gdx.input.isKeyJustPressed(Input.Keys.I))panel=panel.isEmpty()?"INVENTORY\nSpirit Stones: "+gold+"\nEquipment: Starter Sword\nSoul Essence: "+kills+"\nPress I to close":"";
-        if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nSpirit root: "+journey.spiritRoot()+"\nRoot affinity: "+journey.rootAffinity()+"/95\nInnate fortune: "+journey.fortuneScore()+"/100\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nDestiny: "+journey.destinyCode()+"\nPress K to close":"";
+        if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nSpirit root: "+journey.spiritRoot()+" Lv."+journey.evolutionLevel()+"\nRoot affinity: "+journey.rootAffinity()+"/100\nEssence: "+journey.spiritEssence()+" / "+journey.evolutionCost()+"\nInnate fortune: "+journey.fortuneScore()+"/100\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nDestiny: "+journey.destinyCode()+"\nPress B to evolve":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.M))panel=panel.isEmpty()?"WORLD MAP\nMoonlit Forest | Heavenly Sect | Crimson Castle\nAncient Caves | Frozen Peaks | Demon Realm\nPress M to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)||Gdx.input.isKeyJustPressed(Input.Keys.BACK))panel=panel.isEmpty()?"PAUSED\nPress ESC to resume":"";
         if(!panel.isEmpty())return;
@@ -448,7 +507,8 @@ public final class NamxoGame extends ApplicationAdapter {
         float dx=(x*MathUtils.cos(camYaw)+y*MathUtils.sin(camYaw))*speed*dt;
         float dz=(x*MathUtils.sin(camYaw)-y*MathUtils.cos(camYaw))*speed*dt;
         pos.x=MathUtils.clamp(pos.x+dx,-95,95);
-        pos.z=MathUtils.clamp(pos.z+dz,-32,95);
+        pos.z=MathUtils.clamp(pos.z+dz,inSecretRealm?-98:-32,inSecretRealm?-51:95);
+        if(inSecretRealm)pos.x=MathUtils.clamp(pos.x,-24,24);
         avatarMoving=l>0.1f;
         if(avatarMoving)avatarFacing=(float)Math.toDegrees(Math.atan2(-dx,-dz));
         qi=Math.min(100,qi+dt*4);
@@ -498,7 +558,7 @@ public final class NamxoGame extends ApplicationAdapter {
     }
     private void touch() {
         touchedAttack=touchedDodge=touchedJump=touchedTalk=touchedRift=touchedSword=touchedUltimate=false;
-        touchedMeditate=touchedDiscover=false;
+        touchedMeditate=touchedDiscover=touchedEvolve=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         if(Gdx.input.justTouched()){
             float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
@@ -525,6 +585,8 @@ public final class NamxoGame extends ApplicationAdapter {
                 joystickPointer=i;
                 joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
                 joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
+            } else if(x>w*.49f&&x<w*.59f&&y>h*.21f&&y<h*.34f){
+                touchedEvolve=true;
             } else if(x>w*.34f&&x<w*.48f&&y>h*.21f&&y<h*.34f){
                 touchedMeditate=true;
             } else if(x>w*.28f&&x<w*.38f&&y>h*.06f&&y<h*.19f){
@@ -594,6 +656,17 @@ public final class NamxoGame extends ApplicationAdapter {
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         batch.begin(camera);
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
+        if(inSecretRealm){
+            batch.render(secretGround,lights);
+            secretAltar.transform.idt().translate(0,1.4f+MathUtils.sin(time*2.5f)*.13f,-75).rotate(Vector3.Y,time*36f);
+            batch.render(secretAltar,lights);
+        }else if(!journey.secretTrialCompleted()){
+            Vector3 entrance=journey.secretEntrance();
+            if(entrance.dst2(pos)<drawRange*drawRange){
+                secretEntrance.transform.idt().translate(entrance.x,1.5f+MathUtils.sin(time*2)*.2f,entrance.z).rotate(Vector3.Y,time*25f);
+                batch.render(secretEntrance,lights);
+            }
+        }
         avatar.render(batch,lights,pos,time,attackTimer,dodgeTimer,hitTimer,dt);
         combatEffects.render(batch,lights,pos,time);
         flyingSword.render(batch,lights,time);
@@ -638,6 +711,7 @@ public final class NamxoGame extends ApplicationAdapter {
         round(w*0.55f,h*0.12f,35,new Color(0.26f,0.37f,0.55f,0.83f));
         round(w*0.44f,h*0.12f,35,new Color(0.48f,0.24f,0.44f,0.83f));
         round(w*.40f,h*.28f,31,new Color(.23f,.40f,.48f,.82f));
+        round(w*.54f,h*.28f,31,new Color(.31f,.39f,.29f,.84f));
         round(w*.32f,h*.115f,31,new Color(.42f,.37f,.25f,.82f));
         if(boss.engaged()){
             shapes.setColor(Color.DARK_GRAY);shapes.rect(w*.27f,h*.80f,w*.46f,16);
@@ -662,13 +736,15 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,"TALK",w*0.745f,h*0.29f);
         font.draw(sprites,journey.meditating()?"STOP V":"MEDIT V",w*.367f,h*.28f);
         font.draw(sprites,"FIND F",w*.293f,h*.115f);
+        font.draw(sprites,"ROOT B",w*.51f,h*.28f);
         font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
         font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
         font.draw(sprites,ultimateCooldown>0?"ULT "+(int)Math.ceil(ultimateCooldown):"ULT T",w*.417f,h*.12f);
         if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN - PHASE "+boss.phase()+(boss.warning()?"  INCOMING ATTACK!":""),w*.3f,h*.86f);
         font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
-        font.draw(sprites,"WASD move | V meditate | F discover | Q Rift | R Swords | T Ultimate",22,20);
-        font.draw(sprites,"Root "+journey.spiritRoot()+" | Affinity "+journey.rootAffinity()+" | Fortune "+journey.fortuneScore()+" | Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.30f,h-103);
+        font.draw(sprites,"WASD | V Meditate | F Explore / Realm | B Evolve Root | Q Rift | R Swords",22,20);
+        font.draw(sprites,"Root "+journey.spiritRoot()+" Lv"+journey.evolutionLevel()+" | Essence "+journey.spiritEssence()+" | Fortune "+journey.fortuneScore()+" | Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.30f,h-103);
+        if(inSecretRealm)font.draw(sprites,"SECRET REALM: Defeat wardens - return to altar and press F",w*.27f,h*.78f);
         if(journey.meditating())font.draw(sprites,"MEDITATION "+(int)(journey.meditationProgress()*100)+"% - Stay still",w*.32f,h*.73f);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
