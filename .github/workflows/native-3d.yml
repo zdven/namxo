@@ -65,7 +65,8 @@ jobs:
           if-no-files-found: error
   emulator-test:
     needs: android
-    runs-on: ubuntu-latest
+    runs-on: macos-15-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -75,18 +76,25 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-snapshot -gpu swiftshader_indirect
           script: |
+            set -eux
             adb install apk/android-debug.apk
             adb logcat -c
-            adb shell am start -n com.namxo.game/.AndroidLauncher
-            sleep 12
+            adb shell am start -W -n com.namxo.game/.AndroidLauncher
+            sleep 15
             adb logcat -d -v time > android-startup-log.txt
-            if grep -E 'FATAL EXCEPTION|UnsatisfiedLinkError|NoClassDefFoundError' android-startup-log.txt; then exit 1; fi
+            if grep -E 'FATAL EXCEPTION|UnsatisfiedLinkError|NoClassDefFoundError|SIGSEGV' android-startup-log.txt; then
+              echo "Android crash found; see diagnostics"
+              exit 1
+            fi
             adb shell pidof com.namxo.game
             adb exec-out screencap -p > namxo-emulator.png
+            sleep 4
+            adb shell pidof com.namxo.game
       - uses: actions/upload-artifact@v4
         if: always()
         with:
