@@ -43,6 +43,21 @@ jobs:
                       raise RuntimeError('Missing ' + library + ' in ' + apk)
                   print('OK', library)
           PY
+      - name: Verify new 3D model assets are in APK
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apk=glob.glob('android/build/outputs/apk/debug/*.apk')[0]
+          with zipfile.ZipFile(apk) as zipped:
+              names=set(zipped.namelist())
+              for filename in ('robe_skirt.obj','back_cape.obj','long_hair.obj','sword_blade.obj'):
+                  path='assets/models/'+filename
+                  if path not in names:
+                      raise RuntimeError('Missing 3D model asset: '+path)
+                  if len(zipped.read(path))<100:
+                      raise RuntimeError('Empty 3D model asset: '+path)
+                  print('Verified: '+path)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: NAMXO-JAVA-native-APK
