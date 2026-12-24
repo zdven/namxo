@@ -29,8 +29,54 @@ jobs:
           gradle-version: '8.10.2'
       - name: Compile Java and Android APK
         run: gradle :core:compileJava :android:assembleDebug --no-daemon --stacktrace
+      - name: Verify packaged native libraries
+        run: |
+          python3 - <<'PY'
+          import glob
+          import zipfile
+          apk = glob.glob('android/build/outputs/apk/debug/*.apk')[0]
+          with zipfile.ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              for abi in ('armeabi-v7a', 'arm64-v8a', 'x86_64'):
+                  library = 'lib/' + abi + '/libgdx.so'
+                  if library not in entries:
+                      raise RuntimeError('Missing ' + library + ' in ' + apk)
+                  print('OK', library)
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: NAMXO-3D-debug-APK
+          name: NAMXO-JAVA-native-APK
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+  emulator-test:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: NAMXO-JAVA-native-APK
+          path: apk
+      - name: Test Android startup and capture crash log
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-snapshot -gpu swiftshader_indirect
+          script: |
+            adb install apk/android-debug.apk
+            adb logcat -c
+            adb shell am start -n com.namxo.game/.AndroidLauncher
+            sleep 12
+            adb logcat -d -v time > android-startup-log.txt
+            if grep -E 'FATAL EXCEPTION|UnsatisfiedLinkError|NoClassDefFoundError' android-startup-log.txt; then exit 1; fi
+            adb shell pidof com.namxo.game
+            adb exec-out screencap -p > namxo-emulator.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: NAMXO-JAVA-startup-diagnostics
+          path: |
+            android-startup-log.txt
+            namxo-emulator.png
+          if-no-files-found: warn
