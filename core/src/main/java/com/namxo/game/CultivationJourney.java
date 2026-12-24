@@ -19,11 +19,24 @@ public final class CultivationJourney {
     };
     private static final String[] FINDS={
         "Ancient jade seal","Buried spirit herb","Forgotten sword scripture",
-        "Crystal heart essence","Heavenly ice pearl","Demon realm inheritance"
+        "Crystal heart essence","Heavenly ice pearl","Demon realm inheritance",
+        "Immortal jade compass","Thunder essence core","Eternal sword soul",
+        "Phoenix spirit feather","Five Elements scripture","Primordial star shard",
+        "Dreamwalker relic","Celestial wood heart","Void path talisman",
+        "Frozen moon technique","Nine Heavens medicine","Ancient demon sigil"
     };
+    private static final String[] ROOTS={
+        "Five Elements","Fire","Water","Wood","Metal","Earth",
+        "Wind","Lightning","Ice","Dual Fire-Water","Heavenly","Void"
+    };
+    private static final int[] ROOT_WEIGHTS={19,13,13,12,12,12,7,5,3,2,1,1};
     private final Preferences storage;
-    private final Random chance=new Random();
+    private final Random random=new Random();
     private final boolean[] found=new boolean[LOCATIONS.length];
+    private final long destinySeed;
+    private final int rootIndex;
+    private final int affinity;
+    private final int fortune;
     private int discovered;
     private int luckyFinds;
     private float meditationTime;
@@ -33,10 +46,35 @@ public final class CultivationJourney {
 
     public CultivationJourney(Preferences storage){
         this.storage=storage;
+        long seed;
+        if(storage.contains("destiny_seed")){
+            seed=storage.getLong("destiny_seed");
+        }else{
+            seed=new Random().nextLong();
+            storage.putLong("destiny_seed",seed).flush();
+        }
+        destinySeed=seed;
+        Random destiny=new Random(seed);
+        int ticket=destiny.nextInt(100);
+        int chosen=ROOTS.length-1;
+        for(int i=0;i<ROOT_WEIGHTS.length;i++){
+            ticket-=ROOT_WEIGHTS[i];
+            if(ticket<0){chosen=i;break;}
+        }
+        rootIndex=chosen;
+        affinity=35+destiny.nextInt(61);
+        fortune=1+destiny.nextInt(100);
         discovered=storage.getInteger("fortune_discovered",0);
         luckyFinds=storage.getInteger("lucky_finds",0);
         meditationCycles=storage.getInteger("meditation_cycles",0);
         for(int i=0;i<found.length;i++)found[i]=storage.getBoolean("fortune_"+i,false);
+    }
+    public String spiritRoot(){return ROOTS[rootIndex];}
+    public int rootAffinity(){return affinity;}
+    public int fortuneScore(){return fortune;}
+    public String destinyCode(){return Long.toHexString(destinySeed).toUpperCase();}
+    public float cultivationMultiplier(){
+        return (0.65f+affinity/100f)*(rootIndex>=10?1.22f:1f);
     }
     public int shrineCount(){return found.length;}
     public boolean shrineFound(int index){return found[index];}
@@ -47,7 +85,10 @@ public final class CultivationJourney {
     public boolean meditating(){return meditating;}
     public float meditationProgress(){return Math.min(1f,meditationTime/6f);}
     public String lastEvent(){return lastEvent;}
-
+    public String inheritanceAt(int index){
+        Random roll=new Random(destinySeed^((long)(index+1)*0x9E3779B97F4A7C15L));
+        return FINDS[roll.nextInt(FINDS.length)];
+    }
     public boolean startMeditating(){
         if(meditating)return false;
         meditationTime=0;
@@ -66,12 +107,13 @@ public final class CultivationJourney {
         meditationTime=0;
         meditationCycles++;
         int near=nearestShrine(player,6f);
-        int xp=near>=0?19:11;
-        int qi=near>=0?38:24;
+        int xp=Math.max(1,Math.round((near>=0?19:11)*cultivationMultiplier()));
+        int qi=Math.min(100,Math.round((near>=0?38:24)*cultivationMultiplier()));
         int gold=0;
-        String message="Meditation complete";
-        if(chance.nextFloat()<.16f){
-            xp+=18;
+        String message="Meditation complete ("+spiritRoot()+" root)";
+        float luck=.06f+fortune*.0014f;
+        if(random.nextFloat()<luck){
+            xp+=Math.round(18*cultivationMultiplier());
             gold=4;
             luckyFinds++;
             message="Fortunate insight during meditation";
@@ -97,12 +139,13 @@ public final class CultivationJourney {
         if(i<0||found[i])return null;
         found[i]=true;
         discovered++;
-        boolean rare=chance.nextFloat()<.28f;
-        int xp=rare?85:32;
+        Random roll=new Random(destinySeed^((long)(i+1)*0xD1B54A32D192ED03L));
+        boolean rare=roll.nextFloat()<(0.12f+fortune*.0027f);
+        int xp=Math.round((rare?85:32)*cultivationMultiplier());
         int gold=rare?110:25;
         int qi=rare?65:30;
         if(rare)luckyFinds++;
-        String message=(rare?"RARE INHERITANCE: ":"DISCOVERY: ")+FINDS[i];
+        String message=(rare?"RARE INHERITANCE: ":"DISCOVERY: ")+inheritanceAt(i);
         lastEvent=message;
         storage.putBoolean("fortune_"+i,true)
             .putInteger("fortune_discovered",discovered)
