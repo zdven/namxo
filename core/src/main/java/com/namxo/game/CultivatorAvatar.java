@@ -1,5 +1,6 @@
 package com.namxo.game;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.g3d.Environment;
@@ -9,6 +10,7 @@ import com.badlogic.gdx.graphics.g3d.ModelBatch;
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
+import com.badlogic.gdx.graphics.g3d.loader.ObjLoader;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
@@ -53,14 +55,26 @@ public final class CultivatorAvatar {
         models.add(m);
         return m;
     }
+    private Model imported(String filename,String color){
+        try{
+            Model m=new ObjLoader().loadModel(Gdx.files.internal("models/"+filename));
+            if(m==null)throw new IllegalStateException("Mesh load returned null");
+            for(Material mat:m.materials)mat.set(ColorAttribute.createDiffuse(Color.valueOf(color)));
+            models.add(m);
+            return m;
+        }catch(Exception ex){
+            Gdx.app.error("NAMXO", "Cannot load mesh "+filename+", fallback enabled",ex);
+            return model(.54f,.77f,.48f,color,2);
+        }
+    }
     private void part(int shape,float w,float h,float d,String color,float x,float y,float z,int mode,float phase){
         parts.add(new Part(model(w,h,d,color,shape),x,y,z,mode,phase));
     }
     public CultivatorAvatar(){
         part(2,.55f,.61f,.42f,ROBE,0,1.50f,0,STILL,0);
         part(3,.72f,.58f,.47f,ROBE,0,1.14f,.015f,COAT,0);
-        part(3,1.08f,1.17f,.60f,BLACK,0,.72f,.045f,COAT,0);
-        part(3,.72f,.78f,.50f,INDIGO,0,.69f,-.015f,COAT,1.5f);
+        parts.add(new Part(imported("robe_skirt.obj",BLACK),0,1.13f,0,COAT,0));
+        parts.add(new Part(imported("back_cape.obj",INDIGO),0,1.81f,0,TAIL,.7f));
         part(3,.28f,.85f,.28f,BLACK,-.20f,.46f,0,LEG_LEFT,0);
         part(3,.28f,.85f,.28f,BLACK,.20f,.46f,0,LEG_RIGHT,0);
         part(1,.23f,.17f,.43f,BLACK,-.20f,.12f,-.07f,LEG_LEFT,0);
@@ -77,11 +91,7 @@ public final class CultivatorAvatar {
         part(3,.14f,.45f,.14f,HAIR,.17f,2.20f,-.22f,HAIR_RIGHT,0.7f);
         part(2,.23f,.11f,.22f,HAIR,0,2.57f,.08f,STILL,0);
         part(1,.25f,.09f,.15f,GOLD,0,2.61f,-.05f,STILL,0);
-        part(3,.18f,.88f,.16f,HAIR,-.28f,1.91f,.16f,HAIR_LEFT,0.8f);
-        part(3,.18f,.84f,.16f,HAIR,.28f,1.90f,.16f,HAIR_RIGHT,1.4f);
-        part(3,.15f,1.27f,.13f,HAIR,-.18f,1.50f,.29f,HAIR_LEFT,0.4f);
-        part(3,.15f,1.25f,.13f,HAIR,.18f,1.49f,.29f,HAIR_RIGHT,1.2f);
-        part(3,.25f,1.45f,.17f,HAIR,0,1.34f,.31f,TAIL,0);
+        parts.add(new Part(imported("long_hair.obj",HAIR),0,2.38f,0,TAIL,.3f));
         part(2,.24f,.58f,.26f,ROBE,-.40f,1.50f,0,ARM_LEFT,0);
         part(2,.24f,.58f,.26f,ROBE,.40f,1.50f,0,ARM_RIGHT,0);
         part(3,.43f,.48f,.36f,INDIGO,-.43f,1.22f,0,ARM_LEFT,0);
@@ -90,8 +100,7 @@ public final class CultivatorAvatar {
         part(1,.17f,.22f,.17f,SKIN,.45f,.99f,-.02f,ARM_RIGHT,0);
         part(3,.28f,1.02f,.18f,INDIGO,-.38f,.82f,-.16f,COAT,.4f);
         part(3,.28f,1.04f,.18f,LAPEL,.38f,.82f,-.16f,COAT,1f);
-        part(2,.13f,1.02f,.11f,STEEL,.66f,1.49f,-.12f,WEAPON,0);
-        part(3,.17f,.42f,.14f,STEEL,.66f,2.20f,-.12f,WEAPON,0);
+        parts.add(new Part(imported("sword_blade.obj",STEEL),.66f,1.03f,-.12f,WEAPON,0));
         part(2,.28f,.08f,.17f,GOLD,.66f,.98f,-.12f,WEAPON,0);
         part(2,.12f,.32f,.12f,BLACK,.66f,.78f,-.12f,WEAPON,0);
         part(1,.14f,.14f,.14f,GOLD,.66f,.59f,-.12f,WEAPON,0);
@@ -173,11 +182,17 @@ public final class CultivatorAvatar {
             p.instance.transform.idt()
                 .translate(root.x,root.y+bob+offset+(jump>0?MathUtils.sin(jump*9f)*.07f:0f),root.z)
                 .rotate(Vector3.Y,facing)
-                .rotate(Vector3.Z,lean*.35f)
-                .translate(p.local)
-                .rotate(Vector3.Y,twist)
-                .rotate(Vector3.X,tilt)
-                .rotate(Vector3.Z,weapon);
+                .rotate(Vector3.Z,lean*.35f);
+            if(p.animation==WEAPON){
+                p.instance.transform.translate(.66f,.96f,-.12f)
+                    .rotate(Vector3.Z,weapon)
+                    .translate(p.local.x-.66f,p.local.y-.96f,p.local.z+.12f)
+                    .rotate(Vector3.X,tilt);
+            }else{
+                p.instance.transform.translate(p.local)
+                    .rotate(Vector3.Y,twist)
+                    .rotate(Vector3.X,tilt);
+            }
             batch.render(p.instance,light);
         }
     }
