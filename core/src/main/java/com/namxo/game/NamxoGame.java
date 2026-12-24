@@ -261,8 +261,8 @@ public final class NamxoGame extends ApplicationAdapter {
         if(l>0.25f&&audioCooldown<=0){sound.effect(0);audioCooldown=0.42f;}
     }
     private void applyVideoSettings(){
-        drawRange=new float[]{27,43,65,105}[quality];
-        objectDensity=new float[]{0.22f,0.46f,0.76f,1f}[quality];
+        drawRange=(new float[]{27,43,65,105})[quality];
+        objectDensity=(new float[]{0.22f,0.46f,0.76f,1f})[quality];
         if(camera!=null){camera.far=Math.max(100,drawRange*1.8f);camera.update();}
         if(lights!=null){
             lights.set(new ColorAttribute(ColorAttribute.AmbientLight,
