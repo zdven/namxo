@@ -13,3 +13,6 @@ GitHub Actions workflow: NAMXO Native 3D.
 Desktop: WASD, mouse dragging to orbit camera, Space attack, Shift dodge, J jump, E interact, I inventory, K cultivation, M map.
 Android: left virtual pad movement, right Attack, Dodge, Jump, Talk and camera swipe.
 Character likeness requires separately created or properly licensed 3D assets.
+
+## Video settings
+Tap SETTINGS at the upper right, or press F3/O. Tap FPS CAP to cycle 30/45/60/90/120/Unlimited, GRAPHICS to cycle Low/Medium/High/Ultra, SHOW FPS to toggle the counter. Settings persist. Graphics adjusts draw distance and scenery density, not true texture resolution or shadows. FPS caps are best-effort on Android.

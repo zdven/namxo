@@ -54,6 +54,12 @@ public final class NamxoGame extends ApplicationAdapter {
     private Vector3 pos=new Vector3(0,0,0);
     private float camYaw=0.2f, camPitch=0.32f, hp=100, qi=100, stamina=100, xp=0, time=0, attackTimer=0, dodgeTimer=0, hitTimer=0;
     private int realm=1,gold=0,kills=0,chapter=1;
+    private static final String[] QUALITY_NAMES={"LOW","MEDIUM","HIGH","ULTRA"};
+    private static final int[] FPS_LEVELS={30,45,60,90,120,0};
+    private int quality=2, fpsIndex=2;
+    private boolean showFps=true;
+    private float drawRange=65;
+    private float objectDensity=0.76f;
     private String notice="Find the sect elder and begin your cultivation", panel="";
     private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk;
     private int joystickPointer=-1,cameraPointer=-1;
@@ -98,6 +104,10 @@ public final class NamxoGame extends ApplicationAdapter {
         font.getData().setScale(1.25f);
         shapes=new ShapeRenderer();
         save=Gdx.app.getPreferences("namxo-3d");
+        quality=MathUtils.clamp(save.getInteger("quality",2),0,3);
+        fpsIndex=MathUtils.clamp(save.getInteger("fps_index",2),0,FPS_LEVELS.length-1);
+        showFps=save.getBoolean("show_fps",true);
+        applyVideoSettings();
         realm=save.getInteger("realm",1);
         gold=save.getInteger("gold",0);
         kills=save.getInteger("kills",0);
@@ -229,6 +239,8 @@ public final class NamxoGame extends ApplicationAdapter {
         if(action(Input.Keys.E,touchedTalk))interact();
         if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;sound.effect(2);}
         if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
+        if(Gdx.input.isKeyJustPressed(Input.Keys.F3)||Gdx.input.isKeyJustPressed(Input.Keys.O))toggleSettings();
+        if(panel.startsWith("VIDEO SETTINGS"))return;
         if(Gdx.input.isKeyJustPressed(Input.Keys.I))panel=panel.isEmpty()?"INVENTORY\nSpirit Stones: "+gold+"\nEquipment: Starter Sword\nSoul Essence: "+kills+"\nPress I to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nPress K to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.M))panel=panel.isEmpty()?"WORLD MAP\nMoonlit Forest | Heavenly Sect | Crimson Castle\nAncient Caves | Frozen Peaks | Demon Realm\nPress M to close":"";
@@ -248,9 +260,55 @@ public final class NamxoGame extends ApplicationAdapter {
         audioCooldown-=dt;
         if(l>0.25f&&audioCooldown<=0){sound.effect(0);audioCooldown=0.42f;}
     }
+    private void applyVideoSettings(){
+        drawRange=new float[]{27,43,65,105}[quality];
+        objectDensity=new float[]{0.22f,0.46f,0.76f,1f}[quality];
+        if(camera!=null){camera.far=Math.max(100,drawRange*1.8f);camera.update();}
+        if(lights!=null){
+            lights.set(new ColorAttribute(ColorAttribute.AmbientLight,
+                0.31f+quality*0.035f,0.35f+quality*0.03f,0.49f+quality*0.04f,1));
+        }
+        Gdx.graphics.setForegroundFPS(FPS_LEVELS[fpsIndex]);
+        Gdx.graphics.setVSync(false);
+        save.putInteger("quality",quality).putInteger("fps_index",fpsIndex)
+            .putBoolean("show_fps",showFps).flush();
+    }
+    private void toggleSettings(){
+        if(panel.startsWith("VIDEO SETTINGS"))panel="";
+        else panel=settingsText();
+    }
+    private String settingsText(){
+        String fps=FPS_LEVELS[fpsIndex]==0?"UNLIMITED":FPS_LEVELS[fpsIndex]+" FPS";
+        return "VIDEO SETTINGS\nFPS CAP       <   "+fps+"   >\nGRAPHICS   <   "+QUALITY_NAMES[quality]+
+            "   >\nSHOW FPS     "+(showFps?"ON":"OFF")+"\nRENDER DISTANCE  "+(int)drawRange+
+            "m\nTap a row to change | F3 to close";
+    }
+    private void nextFps(){
+        fpsIndex=(fpsIndex+1)%FPS_LEVELS.length;
+        applyVideoSettings();
+        panel=settingsText();
+    }
+    private void nextQuality(){
+        quality=(quality+1)%QUALITY_NAMES.length;
+        applyVideoSettings();
+        panel=settingsText();
+    }
     private void touch() {
         touchedAttack=touchedDodge=touchedJump=touchedTalk=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
+        if(Gdx.input.justTouched()){
+            float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
+            if(panel.startsWith("VIDEO SETTINGS")){
+                float row=(h*0.69f-touchY)/32f;
+                if(row>0.35f&&row<1.75f){nextFps();return;}
+                if(row>=1.75f&&row<2.8f){nextQuality();return;}
+                if(row>=2.8f&&row<4.25f){showFps=!showFps;applyVideoSettings();panel=settingsText();return;}
+                if(touchX>w*0.76f||touchY<h*0.24f){panel="";return;}
+            } else if(touchX>w-112&&touchY>h-115){
+                toggleSettings();
+                return;
+            }
+        }
         int oldJoy=joystickPointer;
         joystickPointer=-1;
         for(int i=0;i<5;i++){
@@ -275,6 +333,7 @@ public final class NamxoGame extends ApplicationAdapter {
                 lastCamY=y;
             }
         }
+        if(panel.startsWith("VIDEO SETTINGS")){joyX=joyY=0;joystickPointer=-1;cameraPointer=-1;return;}
         if(joystickPointer==-1){joyX=joyY=0;}
         if(oldJoy!=-1&&joystickPointer==-1)audioCooldown=0;
     }
@@ -306,7 +365,13 @@ public final class NamxoGame extends ApplicationAdapter {
         batch.render(hero,lights);
         batch.render(cape,lights);
         batch.render(sword,lights);
-        for(Thing t:things)if(t.kind!=2||t.health>0)batch.render(t.model,lights);
+        int sceneryIndex=0;
+        for(Thing t:things){
+            if(t.kind==2&&t.health<=0)continue;
+            if(t.kind==0&&++sceneryIndex%100>=Math.round(objectDensity*100))continue;
+            if(t.pos.dst2(pos)>drawRange*drawRange)continue;
+            batch.render(t.model,lights);
+        }
         batch.end();
         drawHud();
     }
@@ -332,6 +397,8 @@ public final class NamxoGame extends ApplicationAdapter {
         sprites.begin();
         font.setColor(Color.WHITE);
         font.draw(sprites,"NAMXO 3D  |  "+zones[zone()],20,h-14);
+        font.draw(sprites,"SETTINGS [F3]",w-150,h-18);
+        if(showFps)font.draw(sprites,"FPS "+Gdx.graphics.getFramesPerSecond(),w-150,h-46);
         font.draw(sprites,"HP  "+(int)hp+" / 100",260,h-43);
         font.draw(sprites,"QI  "+(int)qi+" / 100",260,h-69);
         font.draw(sprites,"Realm "+realm+"   Gold "+gold+"   Souls "+kills,25,h-100);
