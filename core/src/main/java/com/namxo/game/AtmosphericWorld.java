@@ -1,10 +1,12 @@
 package com.namxo.game;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
+import com.badlogic.gdx.graphics.g3d.loader.ObjLoader;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
@@ -35,26 +37,69 @@ public final class AtmosphericWorld {
         props.add(instance);
         positions.add(new Vector3(x,0,z));
     }
+    private Model imported(String filename,String colour){
+        try{
+            Model mesh=new ObjLoader().loadModel(Gdx.files.internal("models/"+filename));
+            if(mesh==null)throw new IllegalStateException("Empty 3D geometry");
+            for(Material material:mesh.materials)
+                material.set(ColorAttribute.createDiffuse(Color.valueOf(colour)));
+            models.add(mesh);
+            return mesh;
+        }catch(Exception error){
+            Gdx.app.error("NAMXO world","Fallback for "+filename,error);
+            return build(0,4f,.28f,3f,colour,8);
+        }
+    }
     private void gate(float x,float z,boolean large){
-        Model post=build(0,.38f,4.8f,.38f,"38252c",8);
-        Model lintel=build(0,7.2f,.34f,.55f,"47333b",8);
-        Model roof=build(0,9.0f,.38f,2.9f,"343743",8);
-        Model roofEdge=build(0,9.5f,.16f,3.1f,"b29b76",8);
-        Model steps=build(0,7.5f,.24f,4.8f,"726b6c",8);
-        Model gold=build(3,.5f,.65f,.5f,"ddb07e",10);
-        float scale=large?1.5f:1f;
-        place(steps,x,.02f,z+1.5f,scale,1,scale,0,0);
-        for(int dir:new int[]{-1,1}){
-            place(post,x+dir*3.15f,2.3f,z,scale,scale,scale,0,0);
-            place(gold,x+dir*3.15f,4.25f*scale,z-.3f,1,1,1,0,0);
+        Model columns=build(1,.42f,5.3f,.42f,"483a35",12);
+        Model plinth=build(0,.83f,.58f,.83f,"8d8479",8);
+        Model beam=build(0,8.1f,.42f,.70f,"5b4136",8);
+        Model roof=imported("sect_roof.obj","353946");
+        Model tileLines=imported("roof_tiles.obj","8e8d8a");
+        Model bracket=build(0,.44f,.55f,.56f,"b29c71",8);
+        Model ornament=build(3,.45f,.72f,.45f,"bb9d6d",12);
+        Model slab=build(0,9f,.22f,3.5f,"827c75",8);
+        float scale=large?1.2f:1f;
+        place(slab,x,.06f,z+1f,scale,1,scale,0,0);
+        for(int side=-1;side<=1;side+=2){
+            place(plinth,x+side*3.4f,.28f,z,scale,1,scale,0,0);
+            place(columns,x+side*3.4f,2.95f*scale,z,scale,scale,scale,0,0);
+            place(bracket,x+side*3.4f,5.6f*scale,z,scale,scale,scale,0,0);
+            place(ornament,x+side*4.5f,6.1f*scale,z,scale,1,scale,0,0);
         }
-        place(lintel,x,4.53f*scale,z,scale,scale,scale,0,0);
-        place(roof,x,4.85f*scale,z,scale,scale,scale,0,0);
-        place(roofEdge,x,5.06f*scale,z,scale,scale,scale,0,0);
-        for(int dir:new int[]{-1,1}){
-            Model slope=build(0,4.25f,.20f,2.7f,"292d35",8);
-            place(slope,x+dir*2.0f,5.33f*scale,z,scale,scale,scale,0,dir*15);
+        place(beam,x,5.65f*scale,z,scale,scale,scale,0,0);
+        place(roof,x,6.0f*scale,z,scale,scale,scale,0,0);
+        place(tileLines,x,6.09f*scale,z,scale,scale,scale,0,0);
+    }
+    private void hall(float x,float z,float scale){
+        Model foundation=build(0,17f,.58f,11.0f,"6b6660",8);
+        Model foundationEdge=build(0,17.5f,.14f,11.4f,"b9a787",8);
+        Model wall=build(0,15.2f,5.9f,8.5f,"51433e",8);
+        Model face=build(0,3.0f,4.35f,.35f,"775c47",8);
+        Model pillar=build(1,.52f,6.7f,.52f,"4e3832",12);
+        Model foot=build(0,.94f,.42f,.95f,"a68e73",8);
+        Model crossbeam=build(0,16.5f,.4f,.8f,"8c6f54",8);
+        Model roof=imported("sect_roof.obj","303846");
+        Model ribs=imported("roof_tiles.obj","a59a85");
+        Model step=build(0,7.0f,.26f,.86f,"9a8d7a",8);
+        place(foundation,x,.29f*scale,z,scale,scale,scale,0,0);
+        place(foundationEdge,x,.64f*scale,z,scale,scale,scale,0,0);
+        place(wall,x,3.6f*scale,z,scale,scale,scale,0,0);
+        for(int column=-2;column<=2;column++){
+            float px=x+column*3.25f*scale;
+            place(foot,px,.89f*scale,z-4.6f*scale,scale,scale,scale,0,0);
+            place(pillar,px,4.1f*scale,z-4.6f*scale,scale,scale,scale,0,0);
         }
+        for(int col=-1;col<=1;col++){
+            if(col==0)continue;
+            place(face,x+col*5.1f*scale,3f*scale,z-4.34f*scale,scale,scale,scale,0,0);
+        }
+        place(crossbeam,x,7.05f*scale,z-4.6f*scale,scale,scale,scale,0,0);
+        place(roof,x,7.85f*scale,z,scale*1.06f,scale*1.05f,scale*.94f,0,0);
+        place(ribs,x,7.94f*scale,z,scale*1.06f,scale*1.05f,scale*.94f,0,0);
+        for(int k=0;k<5;k++)
+            place(step,x,(.12f+k*.13f)*scale,z-(6.4f+k*.79f)*scale,
+                scale*(1.15f-k*.085f),scale,scale,0,0);
     }
     public AtmosphericWorld(){
         Model bark=build(1,.46f,4.7f,.47f,"4c3d3a",9);
@@ -66,7 +111,8 @@ public final class AtmosphericWorld {
         Model bambooLeaf=build(2,.46f,2.0f,.20f,"486955",7);
         Model boulder=build(3,2.4f,1.7f,1.8f,"686b71",9);
         Model boulderDark=build(3,3.0f,2.3f,2.4f,"555960",9);
-        Model ridge=build(2,14f,17f,12f,"464b55",7);
+        Model cliff=imported("cliff_massif.obj","515962");
+        Model distantCliff=imported("cliff_massif.obj","737a7e");
         Model path=build(0,3.6f,.045f,34f,"777061",8);
         Model pathTrim=build(0,.22f,.09f,34f,"968a75",8);
         Model grass=build(2,.40f,.62f,.40f,"49624f",5);
@@ -116,11 +162,15 @@ public final class AtmosphericWorld {
         gate(64,-17,true);
         gate(-64,57,false);
         gate(64,56,false);
+        hall(0,-32,1.05f);
+        hall(64,-29,.92f);
+        hall(-64,47,.8f);
+        hall(64,47,.85f);
         for(int i=0;i<12;i++){
             float x=(i-5.5f)*14f;
             float z=-34f-(i%3)*8f;
             if(i==5||i==6)continue;
-            place(ridge,x,7.9f,z,1.2f+random.nextFloat()*.7f,1.0f+random.nextFloat()*.6f,1,0,0);
+            place(i%3==0?distantCliff:cliff,x,1.7f,z,1.2f+random.nextFloat()*.7f,1f+random.nextFloat()*.7f,1,random.nextFloat()*360f,0);
         }
     }
     public void render(ModelBatch batch,Environment light,Vector3 player,float drawRange,float density){
