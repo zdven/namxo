@@ -53,7 +53,9 @@ public final class NamxoGame extends ApplicationAdapter {
     private Model treeTrunk, treeTop, stone, demon, villager, crystal;
     private Vector3 pos=new Vector3(0,0,0);
     private float camYaw=0.2f, camPitch=0.32f, hp=100, qi=100, stamina=100, xp=0, time=0, attackTimer=0, dodgeTimer=0, hitTimer=0;
-    private float riftCooldown;
+    private float riftCooldown, swordCooldown;
+    private FlyingSwordSkill flyingSword;
+    private Thing swordTarget;
     private int realm=1,gold=0,kills=0,chapter=1;
     private static final String[] QUALITY_NAMES={"LOW","MEDIUM","HIGH","ULTRA"};
     private static final int[] FPS_LEVELS={30,45,60,90,120,0};
@@ -62,7 +64,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private float drawRange=65;
     private float objectDensity=0.76f;
     private String notice="Find the sect elder and begin your cultivation", panel="";
-    private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk,touchedRift;
+    private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk,touchedRift,touchedSword;
     private int joystickPointer=-1,cameraPointer=-1;
     private float joyX,joyY,lastCamX,lastCamY;
     private boolean bossAwake=false;
@@ -154,6 +156,7 @@ public final class NamxoGame extends ApplicationAdapter {
         npc(villager,64,63,1,"Ancient Guardian");
         npc(villager,-65,65,1,"Wukong Spirit Pet (placeholder)");
         combatEffects=new CombatEffects();
+        flyingSword=new FlyingSwordSkill();
         sound=new SynthAudio();
         sound.start();
         Gdx.input.setCatchKey(Input.Keys.BACK,true);
@@ -208,6 +211,50 @@ public final class NamxoGame extends ApplicationAdapter {
                 }
             }
         }
+    }
+    private void castFlyingSword(){
+        if(!panel.isEmpty()||swordCooldown>0||qi<20||flyingSword.active())return;
+        Thing target=null;
+        float nearest=256;
+        for(Thing t:things){
+            if(t.kind!=2||t.health<=0)continue;
+            float d=t.pos.dst2(pos);
+            if(d<nearest){nearest=d;target=t;}
+        }
+        qi-=20;
+        swordCooldown=8;
+        swordTarget=target;
+        Vector3 destination=new Vector3();
+        if(target!=null)destination.set(target.pos);
+        else{
+            float a=avatarFacing*MathUtils.degreesToRadians;
+            destination.set(pos.x-MathUtils.sin(a)*12,0,pos.z-MathUtils.cos(a)*12);
+        }
+        flyingSword.cast(pos,destination);
+        sound.effect(1);
+        notice="FLYING SWORDS - Heavenly Blade Formation";
+    }
+    private void resolveSword(){
+        if(swordTarget==null||swordTarget.health<=0)return;
+        swordTarget.health-=85+realm*14;
+        boolean defeated=swordTarget.health<=0;
+        combatEffects.hit(swordTarget.pos,defeated);
+        sound.effect(3);
+        if(defeated){
+            kills++;
+            gold+=12;
+            xp+=19;
+            if(xp>=realm*50){
+                xp=0;
+                realm++;
+                hp=100;
+                qi=100;
+                combatEffects.ascend(pos);
+                notice="BREAKTHROUGH! Cultivation realm "+realm;
+            }else notice="HEAVENLY BLADES - enemy defeated";
+            save.putInteger("gold",gold).putInteger("realm",realm).putInteger("kills",kills).flush();
+        }else notice="HEAVENLY BLADES - direct hit";
+        swordTarget=null;
     }
     private void castRift(){
         if(!panel.isEmpty()||riftCooldown>0||qi<35)return;
@@ -269,6 +316,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(l>1){x/=l;y/=l;}
         if(action(Input.Keys.SPACE,touchedAttack))attack();
         if(action(Input.Keys.Q,touchedRift))castRift();
+        if(action(Input.Keys.R,touchedSword))castFlyingSword();
         if(action(Input.Keys.E,touchedTalk))interact();
         if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;combatEffects.dodge(pos);sound.effect(2);}
         if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
@@ -333,7 +381,7 @@ public final class NamxoGame extends ApplicationAdapter {
         panel=settingsText();
     }
     private void touch() {
-        touchedAttack=touchedDodge=touchedJump=touchedTalk=touchedRift=false;
+        touchedAttack=touchedDodge=touchedJump=touchedTalk=touchedRift=touchedSword=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         if(Gdx.input.justTouched()){
             float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
@@ -360,6 +408,8 @@ public final class NamxoGame extends ApplicationAdapter {
                 joystickPointer=i;
                 joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
                 joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
+            } else if(x>w*.50f&&x<w*.61f&&y>h*.055f&&y<h*.19f){
+                touchedSword=true;
             } else if(x>w*.59f&&x<w*.71f&&y>h*.19f&&y<h*.39f){
                 touchedRift=true;
             } else if(x>w*0.68f&&y<h*0.42f) {
@@ -385,6 +435,8 @@ public final class NamxoGame extends ApplicationAdapter {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
         time+=dt;
         riftCooldown=Math.max(0,riftCooldown-dt);
+        swordCooldown=Math.max(0,swordCooldown-dt);
+        if(flyingSword.update(dt))resolveSword();
         combatEffects.update(dt);
         touch();
         input(dt);
@@ -407,6 +459,7 @@ public final class NamxoGame extends ApplicationAdapter {
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
         avatar.render(batch,lights,pos,time,attackTimer,dodgeTimer,hitTimer,dt);
         combatEffects.render(batch,lights,pos,time);
+        flyingSword.render(batch,lights,time);
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
@@ -435,6 +488,7 @@ public final class NamxoGame extends ApplicationAdapter {
         round(w*0.75f,h*0.11f,32,new Color(0.3f,0.34f,0.47f,0.78f));
         round(w*0.77f,h*0.29f,32,new Color(0.34f,0.36f,0.52f,0.75f));
         round(w*0.65f,h*0.29f,35,new Color(0.40f,0.22f,0.55f,0.85f));
+        round(w*0.55f,h*0.12f,35,new Color(0.26f,0.37f,0.55f,0.83f));
         if(!panel.isEmpty()){shapes.setColor(0.03f,0.04f,0.1f,0.92f);shapes.rect(w*0.22f,h*0.24f,w*0.56f,h*0.51f);}
         shapes.end();
         sprites.begin();
@@ -453,7 +507,8 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,"TALK",w*0.745f,h*0.29f);
         font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
         font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
-        font.draw(sprites,"WASD move   Q Void Rift   E talk   I inventory   K cultivation   M map",22,20);
+        font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
+        font.draw(sprites,"WASD move   Q Void Rift   R Flying Swords   E talk   I inventory   K cultivation   M map",22,20);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
             for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*0.26f,h*0.69f-i*32);
@@ -471,6 +526,7 @@ public final class NamxoGame extends ApplicationAdapter {
     @Override public void dispose(){
         if(sound!=null)sound.stop();
         if(combatEffects!=null)combatEffects.dispose();
+        if(flyingSword!=null)flyingSword.dispose();
         if(batch!=null)batch.dispose();
         if(font!=null)font.dispose();
         if(sprites!=null)sprites.dispose();
