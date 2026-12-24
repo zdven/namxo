@@ -32,7 +32,15 @@ public final class CultivatorAvatar {
     private final Array<Part> parts=new Array<>();
     private final ModelBuilder builder=new ModelBuilder();
     private float facing;
+    private float targetFacing;
+    private float locomotion;
+    private float stridePhase;
+    private float sway;
+    private float lean;
+    private float previousAttack;
     private boolean moving;
+    private final Vector3 lastPosition=new Vector3();
+    private boolean positionPrimed;
     private static final String BLACK="171826",HAIR="10121c",ROBE="292b42",LAPEL="53516c",SILVER="b9bfd0",SKIN="c9a38e",GOLD="bda67e",STEEL="c7d4e5",INDIGO="39374e";
 
     private Model model(float w,float h,float d,String color,int shape){
@@ -93,29 +101,83 @@ public final class CultivatorAvatar {
         part(2,.05f,.40f,.05f,GOLD,-.18f,1.48f,-.32f,STILL,0);
         part(2,.05f,.40f,.05f,GOLD,.18f,1.48f,-.32f,STILL,0);
     }
-    public void move(float direction,boolean walking){facing=direction;moving=walking;}
-    public void render(ModelBatch batch,Environment light,Vector3 root,float elapsed,float attack){
-        float step=moving?MathUtils.sin(elapsed*10f):0;
-        float bob=moving?Math.abs(step)*.065f:MathUtils.sin(elapsed*2f)*.012f;
-        float wind=MathUtils.sin(elapsed*2.5f)*5.5f;
-        float strike=attack>0?MathUtils.sin((.35f-attack)*8.9f)*123f:0;
+    public void move(float direction,boolean walking){
+        targetFacing=direction;
+        moving=walking;
+    }
+    private static float smooth(float value){
+        float v=MathUtils.clamp(value,0f,1f);
+        return v*v*(3f-2f*v);
+    }
+    public void render(ModelBatch batch,Environment light,Vector3 root,float elapsed,float attack,float dodge,float jump,float delta){
+        float dt=MathUtils.clamp(delta,0f,.05f);
+        float locomotionBlend=1f-(float)Math.exp(-dt*8.5f);
+        locomotion=MathUtils.lerp(locomotion,moving?1f:0f,locomotionBlend);
+        facing=MathUtils.lerpAngleDeg(facing,targetFacing,1f-(float)Math.exp(-dt*10f));
+        stridePhase+=dt*(8.1f+locomotion*2.4f);
+        float step=MathUtils.sin(stridePhase)*locomotion;
+        float bob=(float)Math.abs(MathUtils.sin(stridePhase))*.055f*locomotion
+            +MathUtils.sin(elapsed*1.7f)*.014f;
+        float wind=MathUtils.sin(elapsed*2.1f)*3.2f+MathUtils.sin(elapsed*3.7f+1.8f)*2f;
+        float targetLean=dodge>0?MathUtils.sin((.25f-dodge)*12.57f)*13f:0;
+        lean=MathUtils.lerp(lean,targetLean,1f-(float)Math.exp(-dt*9f));
+        sway=MathUtils.lerp(sway,step*3.2f,1f-(float)Math.exp(-dt*5.5f));
+        float progress=attack>0?MathUtils.clamp(1f-attack/.35f,0f,1f):1f;
+        float slash=0;
+        if(attack>0){
+            if(progress<.22f)slash=-33f*smooth(progress/.22f);
+            else if(progress<.69f)slash=-33f+176f*smooth((progress-.22f)/.47f);
+            else slash=143f*(1f-smooth((progress-.69f)/.31f));
+        }
+        previousAttack=attack;
         for(Part p:parts){
-            float tilt=0,weapon=0;
+            float tilt=0,weapon=0,twist=0;
+            float offset=0;
             switch(p.animation){
-                case LEG_LEFT:tilt=step*16f;break;
-                case LEG_RIGHT:tilt=-step*16f;break;
-                case COAT:tilt=wind*.7f+step*3f;break;
-                case HAIR_LEFT:tilt=wind*(1.2f+p.phase*.16f);break;
-                case HAIR_RIGHT:tilt=-wind*(1.2f+p.phase*.16f);break;
-                case ARM_LEFT:tilt=-step*10;break;
-                case ARM_RIGHT:tilt=step*10;break;
-                case TAIL:tilt=wind*.9f;break;
-                case WEAPON:weapon=strike;break;
-                default:break;
+                case LEG_LEFT:
+                    tilt=step*24f;
+                    offset=Math.max(0f,step)*.075f;
+                    break;
+                case LEG_RIGHT:
+                    tilt=-step*24f;
+                    offset=Math.max(0f,-step)*.075f;
+                    break;
+                case COAT:
+                    tilt=wind*.65f+step*5f+lean*.4f;
+                    twist=sway*.55f;
+                    break;
+                case HAIR_LEFT:
+                    tilt=(MathUtils.sin(elapsed*2.2f-p.phase*.5f)*4.3f+wind*.65f)*(.8f+p.phase*.08f)+lean*.24f;
+                    break;
+                case HAIR_RIGHT:
+                    tilt=(MathUtils.sin(elapsed*2.2f-p.phase*.5f+1.3f)*4.1f-wind*.61f)*(.8f+p.phase*.08f)+lean*.24f;
+                    break;
+                case ARM_LEFT:
+                    tilt=-step*14f-((attack>0)?slash*.11f:0);
+                    break;
+                case ARM_RIGHT:
+                    tilt=step*12f+((attack>0)?slash*.18f:0);
+                    twist=attack>0?slash*.12f:0f;
+                    break;
+                case TAIL:
+                    tilt=wind*1.1f+MathUtils.sin(elapsed*3.5f-.7f)*3.2f+lean*.2f;
+                    break;
+                case WEAPON:
+                    weapon=slash;
+                    tilt=step*5f;
+                    break;
+                default:
+                    tilt=MathUtils.sin(elapsed*1.7f+p.phase)*.35f;
+                    break;
             }
-            p.instance.transform.idt().translate(root.x,root.y+bob,root.z)
-                .rotate(Vector3.Y,facing).translate(p.local)
-                .rotate(Vector3.X,tilt).rotate(Vector3.Z,weapon);
+            p.instance.transform.idt()
+                .translate(root.x,root.y+bob+offset+(jump>0?MathUtils.sin(jump*9f)*.07f:0f),root.z)
+                .rotate(Vector3.Y,facing)
+                .rotate(Vector3.Z,lean*.35f)
+                .translate(p.local)
+                .rotate(Vector3.Y,twist)
+                .rotate(Vector3.X,tilt)
+                .rotate(Vector3.Z,weapon);
             batch.render(p.instance,light);
         }
     }
