@@ -440,7 +440,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(Gdx.input.isKeyJustPressed(Input.Keys.F3)||Gdx.input.isKeyJustPressed(Input.Keys.O))toggleSettings();
         if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS"))return;
         if(Gdx.input.isKeyJustPressed(Input.Keys.I))panel=panel.isEmpty()?"INVENTORY\nSpirit Stones: "+gold+"\nEquipment: Starter Sword\nSoul Essence: "+kills+"\nPress I to close":"";
-        if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nPress K to close":"";
+        if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nSpirit root: "+journey.spiritRoot()+"\nRoot affinity: "+journey.rootAffinity()+"/95\nInnate fortune: "+journey.fortuneScore()+"/100\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nDestiny: "+journey.destinyCode()+"\nPress K to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.M))panel=panel.isEmpty()?"WORLD MAP\nMoonlit Forest | Heavenly Sect | Crimson Castle\nAncient Caves | Frozen Peaks | Demon Realm\nPress M to close":"";
         if(Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)||Gdx.input.isKeyJustPressed(Input.Keys.BACK))panel=panel.isEmpty()?"PAUSED\nPress ESC to resume":"";
         if(!panel.isEmpty())return;
@@ -668,7 +668,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN - PHASE "+boss.phase()+(boss.warning()?"  INCOMING ATTACK!":""),w*.3f,h*.86f);
         font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
         font.draw(sprites,"WASD move | V meditate | F discover | Q Rift | R Swords | T Ultimate",22,20);
-        font.draw(sprites,"Inheritances "+journey.discovered()+"/"+journey.shrineCount()+"  Luck "+journey.luckyFinds()+"  Meditation "+journey.meditationCycles(),w*.30f,h-103);
+        font.draw(sprites,"Root "+journey.spiritRoot()+" | Affinity "+journey.rootAffinity()+" | Fortune "+journey.fortuneScore()+" | Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.30f,h-103);
         if(journey.meditating())font.draw(sprites,"MEDITATION "+(int)(journey.meditationProgress()*100)+"% - Stay still",w*.32f,h*.73f);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
