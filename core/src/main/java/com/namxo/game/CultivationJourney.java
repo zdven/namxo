@@ -33,6 +33,7 @@ public final class CultivationJourney {
     private final Preferences storage;
     private final Random random=new Random();
     private final boolean[] found=new boolean[LOCATIONS.length];
+    private final float[][] personalizedLocations=new float[LOCATIONS.length][2];
     private final long destinySeed;
     private final int rootIndex;
     private final int affinity;
@@ -54,6 +55,11 @@ public final class CultivationJourney {
             storage.putLong("destiny_seed",seed).flush();
         }
         destinySeed=seed;
+        Random geography=new Random(seed^0x6A09E667F3BCC909L);
+        for(int i=0;i<LOCATIONS.length;i++){
+            personalizedLocations[i][0]=LOCATIONS[i][0]+geography.nextFloat()*14f-7f;
+            personalizedLocations[i][1]=LOCATIONS[i][1]+geography.nextFloat()*14f-7f;
+        }
         Random destiny=new Random(seed);
         int ticket=destiny.nextInt(100);
         int chosen=ROOTS.length-1;
@@ -78,7 +84,7 @@ public final class CultivationJourney {
     }
     public int shrineCount(){return found.length;}
     public boolean shrineFound(int index){return found[index];}
-    public Vector3 shrine(int index){return new Vector3(LOCATIONS[index][0],0,LOCATIONS[index][1]);}
+    public Vector3 shrine(int index){return new Vector3(personalizedLocations[index][0],0,personalizedLocations[index][1]);}
     public int discovered(){return discovered;}
     public int luckyFinds(){return luckyFinds;}
     public int meditationCycles(){return meditationCycles;}
@@ -127,8 +133,8 @@ public final class CultivationJourney {
         int nearest=-1;
         float limit=distance*distance;
         for(int i=0;i<LOCATIONS.length;i++){
-            float dx=pos.x-LOCATIONS[i][0];
-            float dz=pos.z-LOCATIONS[i][1];
+            float dx=pos.x-personalizedLocations[i][0];
+            float dz=pos.z-personalizedLocations[i][1];
             float d=dx*dx+dz*dz;
             if(d<limit){limit=d;nearest=i;}
         }
