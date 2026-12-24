@@ -233,7 +233,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(Gdx.input.isKeyPressed(Input.Keys.D))x+=1;
         if(Gdx.input.isKeyPressed(Input.Keys.W))y+=1;
         if(Gdx.input.isKeyPressed(Input.Keys.S))y-=1;
-        float l=MathUtils.sqrt(x*x+y*y);
+        float l=(float)Math.sqrt(x*x+y*y);
         if(l>1){x/=l;y/=l;}
         if(action(Input.Keys.SPACE,touchedAttack))attack();
         if(action(Input.Keys.E,touchedTalk))interact();
