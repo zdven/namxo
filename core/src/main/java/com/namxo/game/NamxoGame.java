@@ -529,7 +529,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(camera!=null){camera.far=Math.max(100,drawRange*1.8f);camera.update();}
         if(lights!=null){
             lights.set(new ColorAttribute(ColorAttribute.AmbientLight,
-                0.31f+quality*0.035f,0.35f+quality*0.03f,0.49f+quality*0.04f,1));
+                0.44f+quality*0.035f,0.42f+quality*0.03f,0.38f+quality*0.04f,1));
         }
         Gdx.graphics.setForegroundFPS(FPS_LEVELS[fpsIndex]);
         Gdx.graphics.setVSync(false);
@@ -580,6 +580,7 @@ public final class NamxoGame extends ApplicationAdapter {
                 return;
             }
         }
+        if(!panel.isEmpty()&&!panel.startsWith("VIDEO SETTINGS")&&!panel.startsWith("CREDITS")&&Gdx.input.justTouched())panel="";
         if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS")||!panel.isEmpty()){
             joyX=joyY=0;
             joystickPointer=cameraPointer=-1;
