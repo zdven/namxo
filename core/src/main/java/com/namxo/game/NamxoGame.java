@@ -67,6 +67,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private boolean bossAwake=false;
     private float audioCooldown;
     private SynthAudio sound;
+    private CombatEffects combatEffects;
     private Preferences save;
     private final String[] zones={"MOONLIT FOREST","HEAVENLY SECT","CRIMSON CASTLE","ANCIENT CAVES","FROZEN PEAKS","DEMON REALM"};
     private final Color[] zoneColors={Color.valueOf("263a42"),Color.valueOf("566174"),Color.valueOf("544054"),Color.valueOf("353548"),Color.valueOf("657c8d"),Color.valueOf("4d253b")};
@@ -151,6 +152,7 @@ public final class NamxoGame extends ApplicationAdapter {
         npc(villager,0,63,1,"Li Muwan (placeholder)");
         npc(villager,64,63,1,"Ancient Guardian");
         npc(villager,-65,65,1,"Wukong Spirit Pet (placeholder)");
+        combatEffects=new CombatEffects();
         sound=new SynthAudio();
         sound.start();
         Gdx.input.setCatchKey(Input.Keys.BACK,true);
@@ -179,12 +181,14 @@ public final class NamxoGame extends ApplicationAdapter {
         if(attackTimer>0.03f||qi<5||!panel.isEmpty())return;
         qi-=5;
         attackTimer=0.35f;
+        combatEffects.slash(pos,avatarFacing);
         sound.effect(1);
         for(Thing t:things) {
             if(t.kind!=2||t.health<=0)continue;
             float distance=t.pos.dst(pos);
             if(distance<3.7f) {
                 t.health-=35+realm*7;
+                combatEffects.hit(t.pos,t.health<=0);
                 if(t.health<=0) {
                     kills++;
                     gold+=12;
@@ -196,6 +200,7 @@ public final class NamxoGame extends ApplicationAdapter {
                         hp=100;
                         qi=100;
                         notice="BREAKTHROUGH! Cultivation realm "+realm;
+                        combatEffects.ascend(pos);
                         sound.effect(3);
                     }
                     save.putInteger("gold",gold).putInteger("realm",realm).putInteger("kills",kills).flush();
@@ -235,7 +240,7 @@ public final class NamxoGame extends ApplicationAdapter {
         if(l>1){x/=l;y/=l;}
         if(action(Input.Keys.SPACE,touchedAttack))attack();
         if(action(Input.Keys.E,touchedTalk))interact();
-        if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;sound.effect(2);}
+        if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;combatEffects.dodge(pos);sound.effect(2);}
         if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
         if(Gdx.input.isKeyJustPressed(Input.Keys.C))toggleCredits();
         if(Gdx.input.isKeyJustPressed(Input.Keys.F3)||Gdx.input.isKeyJustPressed(Input.Keys.O))toggleSettings();
@@ -347,6 +352,7 @@ public final class NamxoGame extends ApplicationAdapter {
     @Override public void render(){
         float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
         time+=dt;
+        combatEffects.update(dt);
         touch();
         input(dt);
         for(Thing t:things) {
@@ -357,7 +363,7 @@ public final class NamxoGame extends ApplicationAdapter {
             t.model.transform.setToTranslation(t.pos.x,0.9f+MathUtils.sin(time*2+t.pos.x)*0.15f,t.pos.z);
         }
         avatar.move(avatarFacing,avatarMoving);
-        camera.position.set(pos.x+MathUtils.sin(camYaw)*11,6+camPitch*7,pos.z+MathUtils.cos(camYaw)*11);
+        camera.position.set(pos.x+MathUtils.sin(camYaw)*11+combatEffects.shake(),6+camPitch*7,pos.z+MathUtils.cos(camYaw)*11);
         camera.lookAt(pos.x,1.15f,pos.z);
         camera.up.set(Vector3.Y);
         camera.update();
@@ -367,6 +373,7 @@ public final class NamxoGame extends ApplicationAdapter {
         batch.begin(camera);
         for(ModelInstance tile:regionTiles)batch.render(tile,lights);
         avatar.render(batch,lights,pos,time,attackTimer,dodgeTimer,hitTimer,dt);
+        combatEffects.render(batch,lights,pos,time);
         int sceneryIndex=0;
         for(Thing t:things){
             if(t.kind==2&&t.health<=0)continue;
@@ -427,6 +434,7 @@ public final class NamxoGame extends ApplicationAdapter {
     @Override public void resume(){if(sound!=null)sound.setPaused(false);}
     @Override public void dispose(){
         if(sound!=null)sound.stop();
+        if(combatEffects!=null)combatEffects.dispose();
         if(batch!=null)batch.dispose();
         if(font!=null)font.dispose();
         if(sprites!=null)sprites.dispose();
