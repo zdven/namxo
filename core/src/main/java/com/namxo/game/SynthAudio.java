@@ -29,6 +29,7 @@ public final class SynthAudio {
                             if(effect==1)fx=(Math.random()*2-1)*0.24*env+Math.sin((460-k*0.035)*t*2*Math.PI)*0.16*env;
                             if(effect==2)fx=Math.sin(220*t*2*Math.PI)*0.18*env;
                             if(effect==3)fx=Math.sin(720*t*2*Math.PI)*0.14*env;
+                            if(effect==4)fx=(Math.sin((80+460*env*env)*t*2*Math.PI)*0.25+(Math.random()*2-1)*0.12)*env;
                         }
                         samples[i]=paused?0:(float)Math.max(-1,Math.min(1,drone+melody+shimmer+fx));
                     }
