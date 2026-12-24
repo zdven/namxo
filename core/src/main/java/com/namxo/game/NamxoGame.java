@@ -527,7 +527,7 @@ public final class NamxoGame extends ApplicationAdapter {
                 joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
             } else if(x>w*.34f&&x<w*.48f&&y>h*.21f&&y<h*.34f){
                 touchedMeditate=true;
-            } else if(x>w*.34f&&x<w*.48f&&y>h*.06f&&y<h*.19f){
+            } else if(x>w*.28f&&x<w*.38f&&y>h*.06f&&y<h*.19f){
                 touchedDiscover=true;
             } else if(x>w*.38f&&x<w*.49f&&y>h*.055f&&y<h*.19f){
                 touchedUltimate=true;
@@ -638,7 +638,7 @@ public final class NamxoGame extends ApplicationAdapter {
         round(w*0.55f,h*0.12f,35,new Color(0.26f,0.37f,0.55f,0.83f));
         round(w*0.44f,h*0.12f,35,new Color(0.48f,0.24f,0.44f,0.83f));
         round(w*.40f,h*.28f,31,new Color(.23f,.40f,.48f,.82f));
-        round(w*.40f,h*.115f,31,new Color(.42f,.37f,.25f,.82f));
+        round(w*.32f,h*.115f,31,new Color(.42f,.37f,.25f,.82f));
         if(boss.engaged()){
             shapes.setColor(Color.DARK_GRAY);shapes.rect(w*.27f,h*.80f,w*.46f,16);
             shapes.setColor(boss.phase()==2?Color.valueOf("a43f85"):Color.valueOf("8f5075"));
@@ -661,7 +661,7 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
         font.draw(sprites,"TALK",w*0.745f,h*0.29f);
         font.draw(sprites,journey.meditating()?"STOP V":"MEDIT V",w*.367f,h*.28f);
-        font.draw(sprites,"FIND F",w*.375f,h*.115f);
+        font.draw(sprites,"FIND F",w*.293f,h*.115f);
         font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
         font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
         font.draw(sprites,ultimateCooldown>0?"ULT "+(int)Math.ceil(ultimateCooldown):"ULT T",w*.417f,h*.12f);
