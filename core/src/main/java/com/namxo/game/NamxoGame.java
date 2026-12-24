@@ -1,0 +1,366 @@
+package com.namxo.game;
+
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Preferences;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.graphics.VertexAttributes;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.graphics.g3d.*;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
+import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
+import java.util.Random;
+
+public final class NamxoGame extends ApplicationAdapter {
+    static class Thing {
+        ModelInstance model;
+        Vector3 pos = new Vector3();
+        int kind;
+        float health;
+        String name;
+        Thing(Model model,float x,float z,int kind,String name) {
+            this.model=new ModelInstance(model);
+            this.pos.set(x,0,z);
+            this.kind=kind;
+            this.name=name;
+            this.health=kind==2?70:100;
+        }
+    }
+    private final Array<Model> models=new Array<>();
+    private final Array<Thing> things=new Array<>();
+    private final Random random=new Random(66);
+    private ModelBatch batch;
+    private Environment lights;
+    private PerspectiveCamera camera;
+    private ModelBuilder builder;
+    private BitmapFont font;
+    private SpriteBatch sprites;
+    private ShapeRenderer shapes;
+    private ModelInstance hero;
+    private ModelInstance cape;
+    private ModelInstance sword;
+    private ModelInstance ground;
+    private ModelInstance[] regionTiles;
+    private Model treeTrunk, treeTop, stone, demon, villager, crystal;
+    private Vector3 pos=new Vector3(0,0,0);
+    private float camYaw=0.2f, camPitch=0.32f, hp=100, qi=100, stamina=100, xp=0, time=0, attackTimer=0, dodgeTimer=0, hitTimer=0;
+    private int realm=1,gold=0,kills=0,chapter=1;
+    private String notice="Find the sect elder and begin your cultivation", panel="";
+    private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk;
+    private int joystickPointer=-1,cameraPointer=-1;
+    private float joyX,joyY,lastCamX,lastCamY;
+    private boolean bossAwake=false;
+    private float audioCooldown;
+    private SynthAudio sound;
+    private Preferences save;
+    private final String[] zones={"MOONLIT FOREST","HEAVENLY SECT","CRIMSON CASTLE","ANCIENT CAVES","FROZEN PEAKS","DEMON REALM"};
+    private final Color[] zoneColors={Color.valueOf("263a42"),Color.valueOf("566174"),Color.valueOf("544054"),Color.valueOf("353548"),Color.valueOf("657c8d"),Color.valueOf("4d253b")};
+    private Model createBox(float x,float y,float z,Color color) {
+        Model m=builder.createBox(x,y,z,new Material(ColorAttribute.createDiffuse(color)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        models.add(m);
+        return m;
+    }
+    private Model createSphere(float diameter,Color color) {
+        Model m=builder.createSphere(diameter,diameter,diameter,10,8,new Material(ColorAttribute.createDiffuse(color)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal);
+        models.add(m);
+        return m;
+    }
+    private void put(Model m,float x,float y,float z,float scale) {
+        Thing t=new Thing(m,x,z,0,"scenery");
+        t.model.transform.setToTranslation(x,y,z).scale(scale,scale,scale);
+        things.add(t);
+    }
+    private void npc(Model m,float x,float z,int type,String name) {
+        Thing t=new Thing(m,x,z,type,name);
+        t.model.transform.setToTranslation(x,0.9f,z);
+        things.add(t);
+    }
+    @Override public void create() {
+        builder=new ModelBuilder();
+        batch=new ModelBatch();
+        lights=new Environment();
+        lights.set(new ColorAttribute(ColorAttribute.AmbientLight,0.42f,0.44f,0.62f,1));
+        lights.add(new DirectionalLight().set(0.9f,0.88f,1f,-0.6f,-0.9f,-0.4f));
+        camera=new PerspectiveCamera(67,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
+        camera.near=0.1f;
+        camera.far=250;
+        sprites=new SpriteBatch();
+        font=new BitmapFont();
+        font.getData().setScale(1.25f);
+        shapes=new ShapeRenderer();
+        save=Gdx.app.getPreferences("namxo-3d");
+        realm=save.getInteger("realm",1);
+        gold=save.getInteger("gold",0);
+        kills=save.getInteger("kills",0);
+        hero=new ModelInstance(createBox(0.75f,1.25f,0.52f,Color.valueOf("494061")));
+        cape=new ModelInstance(createBox(0.86f,1.12f,0.08f,Color.valueOf("211d32")));
+        sword=new ModelInstance(createBox(0.12f,0.12f,1.5f,Color.valueOf("c3d4ed")));
+        treeTrunk=createBox(0.35f,2.8f,0.35f,Color.valueOf("403546"));
+        treeTop=createSphere(3.4f,Color.valueOf("334f57"));
+        stone=createBox(1.5f,2.4f,1.5f,Color.valueOf("626179"));
+        demon=createSphere(1.3f,Color.valueOf("a94881"));
+        villager=createBox(0.65f,1.7f,0.45f,Color.valueOf("d3b89a"));
+        crystal=createSphere(0.9f,Color.valueOf("8ebde6"));
+        regionTiles=new ModelInstance[6];
+        for(int i=0;i<6;i++) {
+            regionTiles[i]=new ModelInstance(createBox(64,0.6f,64,zoneColors[i]));
+            float[] c=center(i);
+            regionTiles[i].transform.setToTranslation(c[0],-0.35f,c[1]);
+        }
+        ground=new ModelInstance(createBox(10,0.03f,10,Color.valueOf("434651")));
+        for(int i=0;i<6;i++) {
+            float[] c=center(i);
+            for(int n=0;n<26;n++) {
+                float x=c[0]+random.nextFloat()*56-28;
+                float z=c[1]+random.nextFloat()*56-28;
+                if(Math.abs(x-c[0])<5 || Math.abs(z-c[1])<5)continue;
+                put(treeTrunk,x,1.4f,z,1);
+                put(treeTop,x,3.3f,z,0.9f+random.nextFloat()*0.35f);
+            }
+            for(int n=0;n<12;n++) {
+                float x=c[0]+random.nextFloat()*54-27;
+                float z=c[1]+random.nextFloat()*54-27;
+                if(Math.abs(x-c[0])<6 || Math.abs(z-c[1])<6)continue;
+                put(stone,x,0.95f,z,0.7f+random.nextFloat());
+            }
+            for(int n=0;n<7;n++){
+                npc(demon,c[0]+random.nextFloat()*48-24,c[1]+random.nextFloat()*48-24,2,"Shadow Cultivator");
+            }
+            npc(crystal,c[0]+8,c[1]-5,3,"Spirit Stone");
+        }
+        npc(villager,4,-4,1,"Sect Elder");
+        npc(villager,66,-4,1,"Cultivator Guide");
+        npc(villager,-66,-5,1,"Wang Lin (placeholder)");
+        npc(villager,0,63,1,"Li Muwan (placeholder)");
+        npc(villager,64,63,1,"Ancient Guardian");
+        npc(villager,-65,65,1,"Wukong Spirit Pet (placeholder)");
+        sound=new SynthAudio();
+        sound.start();
+        Gdx.input.setCatchKey(Input.Keys.BACK,true);
+    }
+    private float[] center(int n) {
+        switch(n) {
+            case 1:return new float[]{64,0};
+            case 2:return new float[]{-64,0};
+            case 3:return new float[]{0,64};
+            case 4:return new float[]{64,64};
+            case 5:return new float[]{-64,64};
+            default:return new float[]{0,0};
+        }
+    }
+    private int zone() {
+        float best=Float.MAX_VALUE;
+        int chosen=0;
+        for(int i=0;i<6;i++) {
+            float[] c=center(i);
+            float d=(c[0]-pos.x)*(c[0]-pos.x)+(c[1]-pos.z)*(c[1]-pos.z);
+            if(d<best){best=d;chosen=i;}
+        }
+        return chosen;
+    }
+    private void attack() {
+        if(attackTimer>0.03f||qi<5||!panel.isEmpty())return;
+        qi-=5;
+        attackTimer=0.35f;
+        sound.effect(1);
+        for(Thing t:things) {
+            if(t.kind!=2||t.health<=0)continue;
+            float distance=t.pos.dst(pos);
+            if(distance<3.7f) {
+                t.health-=35+realm*7;
+                if(t.health<=0) {
+                    kills++;
+                    gold+=12;
+                    xp+=19;
+                    notice="Enemy defeated  +12 gold  +19 cultivation";
+                    if(xp>=realm*50) {
+                        xp=0;
+                        realm++;
+                        hp=100;
+                        qi=100;
+                        notice="BREAKTHROUGH! Cultivation realm "+realm;
+                        sound.effect(3);
+                    }
+                    save.putInteger("gold",gold).putInteger("realm",realm).putInteger("kills",kills).flush();
+                }
+            }
+        }
+    }
+    private void interact() {
+        if(!panel.isEmpty()){panel="";return;}
+        for(Thing t:things) {
+            if((t.kind==1||t.kind==3)&&t.pos.dst(pos)<4) {
+                if(t.kind==3) {
+                    gold+=5;
+                    qi=Math.min(100,qi+25);
+                    notice="Spirit essence gathered +5 gold";
+                    sound.effect(3);
+                    return;
+                }
+                panel=t.name.equals("Sect Elder")?"CHAPTER 1: AWAKENING\nCultivate Qi, defeat shadow beasts, uncover the lost sect.\nPress E / TALK to continue":t.name+"\nThe path to immortality begins with cultivation.\nPress E / TALK to close";
+                chapter=Math.max(chapter,2);
+                sound.effect(3);
+                return;
+            }
+        }
+        notice="Move closer to an NPC or spirit stone";
+    }
+    private boolean action(int key,boolean touch) {
+        return Gdx.input.isKeyJustPressed(key)||touch;
+    }
+    private void input(float dt) {
+        float x=joyX,y=joyY;
+        if(Gdx.input.isKeyPressed(Input.Keys.A))x-=1;
+        if(Gdx.input.isKeyPressed(Input.Keys.D))x+=1;
+        if(Gdx.input.isKeyPressed(Input.Keys.W))y+=1;
+        if(Gdx.input.isKeyPressed(Input.Keys.S))y-=1;
+        float l=MathUtils.sqrt(x*x+y*y);
+        if(l>1){x/=l;y/=l;}
+        if(action(Input.Keys.SPACE,touchedAttack))attack();
+        if(action(Input.Keys.E,touchedTalk))interact();
+        if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;sound.effect(2);}
+        if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
+        if(Gdx.input.isKeyJustPressed(Input.Keys.I))panel=panel.isEmpty()?"INVENTORY\nSpirit Stones: "+gold+"\nEquipment: Starter Sword\nSoul Essence: "+kills+"\nPress I to close":"";
+        if(Gdx.input.isKeyJustPressed(Input.Keys.K))panel=panel.isEmpty()?"CULTIVATION\nRealm: "+realm+"\nQi: "+(int)qi+"\nNext breakthrough: "+(int)xp+" / "+(realm*50)+"\nPress K to close":"";
+        if(Gdx.input.isKeyJustPressed(Input.Keys.M))panel=panel.isEmpty()?"WORLD MAP\nMoonlit Forest | Heavenly Sect | Crimson Castle\nAncient Caves | Frozen Peaks | Demon Realm\nPress M to close":"";
+        if(Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)||Gdx.input.isKeyJustPressed(Input.Keys.BACK))panel=panel.isEmpty()?"PAUSED\nPress ESC to resume":"";
+        if(!panel.isEmpty())return;
+        float speed=dodgeTimer>0?16:6;
+        float dx=(x*MathUtils.cos(camYaw)+y*MathUtils.sin(camYaw))*speed*dt;
+        float dz=(x*MathUtils.sin(camYaw)-y*MathUtils.cos(camYaw))*speed*dt;
+        pos.x=MathUtils.clamp(pos.x+dx,-95,95);
+        pos.z=MathUtils.clamp(pos.z+dz,-32,95);
+        if(l>0.1f){hero.transform.setToRotation(Vector3.Y,(float)Math.toDegrees(Math.atan2(-dx,-dz)));}
+        qi=Math.min(100,qi+dt*4);
+        stamina=Math.min(100,stamina+dt*9);
+        if(attackTimer>0)attackTimer-=dt;
+        if(dodgeTimer>0)dodgeTimer-=dt;
+        if(hitTimer>0)hitTimer-=dt;
+        audioCooldown-=dt;
+        if(l>0.25f&&audioCooldown<=0){sound.effect(0);audioCooldown=0.42f;}
+    }
+    private void touch() {
+        touchedAttack=touchedDodge=touchedJump=touchedTalk=false;
+        float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
+        int oldJoy=joystickPointer;
+        joystickPointer=-1;
+        for(int i=0;i<5;i++){
+            if(!Gdx.input.isTouched(i))continue;
+            float x=Gdx.input.getX(i),y=h-Gdx.input.getY(i);
+            if(x<w*0.34f&&y<h*0.4f){
+                joystickPointer=i;
+                joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
+                joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
+            } else if(x>w*0.68f&&y<h*0.42f) {
+                if(y>h*0.2f&&x>w*0.84f)touchedAttack=true;
+                else if(x>w*0.85f)touchedDodge=true;
+                else if(y<h*0.21f)touchedJump=true;
+                else touchedTalk=true;
+            }else if(x>w*0.38f&&x<w*0.7f) {
+                if(cameraPointer==i){
+                    camYaw+=(x-lastCamX)*0.006f;
+                    camPitch=MathUtils.clamp(camPitch+(y-lastCamY)*0.003f,0.12f,0.85f);
+                }
+                cameraPointer=i;
+                lastCamX=x;
+                lastCamY=y;
+            }
+        }
+        if(joystickPointer==-1){joyX=joyY=0;}
+        if(oldJoy!=-1&&joystickPointer==-1)audioCooldown=0;
+    }
+    @Override public void render(){
+        float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
+        time+=dt;
+        touch();
+        input(dt);
+        for(Thing t:things) {
+            if(t.kind!=2||t.health<=0)continue;
+            float d=t.pos.dst(pos);
+            if(d<12&&d>1.3f)t.pos.lerp(pos,dt*0.07f);
+            if(d<=1.3f){hp-=dt*5; if(hp<=0){hp=100;pos.set(0,0,0);notice="Reborn at the Moonlit Forest";sound.effect(3);}}
+            t.model.transform.setToTranslation(t.pos.x,0.9f+MathUtils.sin(time*2+t.pos.x)*0.15f,t.pos.z);
+        }
+        float bob=MathUtils.sin(time*8)*0.035f;
+        hero.transform.setTranslation(pos.x,0.9f+bob+MathUtils.sin(hitTimer*9)*0.45f,pos.z);
+        cape.transform.setToTranslation(pos.x,0.85f+bob,pos.z+0.36f).rotate(Vector3.X,MathUtils.sin(time*3)*6);
+        sword.transform.setToTranslation(pos.x+0.65f,1.05f+bob,pos.z-0.25f).rotate(Vector3.Y,attackTimer>0?MathUtils.sin(attackTimer*9)*90:0);
+        camera.position.set(pos.x+MathUtils.sin(camYaw)*11,6+camPitch*7,pos.z+MathUtils.cos(camYaw)*11);
+        camera.lookAt(pos.x,1.15f,pos.z);
+        camera.up.set(Vector3.Y);
+        camera.update();
+        Gdx.gl.glViewport(0,0,Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
+        Gdx.gl.glClearColor(0.075f,0.075f,0.16f,1);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
+        batch.begin(camera);
+        for(ModelInstance tile:regionTiles)batch.render(tile,lights);
+        batch.render(hero,lights);
+        batch.render(cape,lights);
+        batch.render(sword,lights);
+        for(Thing t:things)if(t.kind!=2||t.health>0)batch.render(t.model,lights);
+        batch.end();
+        drawHud();
+    }
+    private void round(float x,float y,float r,Color c) {
+        shapes.setColor(c);shapes.circle(x,y,r,20);
+    }
+    private void drawHud(){
+        float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
+        Gdx.gl.glEnable(GL20.GL_BLEND);
+        shapes.begin(ShapeRenderer.ShapeType.Filled);
+        shapes.setColor(0.045f,0.055f,0.12f,0.85f);
+        shapes.rect(0,h-100,w,100);
+        shapes.setColor(Color.valueOf("7d314c"));shapes.rect(25,h-55,225*hp/100f,13);
+        shapes.setColor(Color.valueOf("5479b9"));shapes.rect(25,h-77,225*qi/100f,10);
+        round(w*0.14f,h*0.18f,57,new Color(0.14f,0.15f,0.25f,0.6f));
+        round(w*0.14f+joyX*30,h*0.18f+joyY*30,26,new Color(0.46f,0.45f,0.68f,0.72f));
+        round(w*0.91f,h*0.28f,48,new Color(0.48f,0.24f,0.4f,0.78f));
+        round(w*0.9f,h*0.105f,34,new Color(0.29f,0.32f,0.48f,0.78f));
+        round(w*0.75f,h*0.11f,32,new Color(0.3f,0.34f,0.47f,0.78f));
+        round(w*0.77f,h*0.29f,32,new Color(0.34f,0.36f,0.52f,0.75f));
+        if(!panel.isEmpty()){shapes.setColor(0.03f,0.04f,0.1f,0.92f);shapes.rect(w*0.22f,h*0.24f,w*0.56f,h*0.51f);}
+        shapes.end();
+        sprites.begin();
+        font.setColor(Color.WHITE);
+        font.draw(sprites,"NAMXO 3D  |  "+zones[zone()],20,h-14);
+        font.draw(sprites,"HP  "+(int)hp+" / 100",260,h-43);
+        font.draw(sprites,"QI  "+(int)qi+" / 100",260,h-69);
+        font.draw(sprites,"Realm "+realm+"   Gold "+gold+"   Souls "+kills,25,h-100);
+        font.draw(sprites,"CHAPTER "+chapter+"  -  "+notice,25,h-125);
+        font.draw(sprites,"ATTACK",w*0.877f,h*0.28f);
+        font.draw(sprites,"DODGE",w*0.867f,h*0.105f);
+        font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
+        font.draw(sprites,"TALK",w*0.745f,h*0.29f);
+        font.draw(sprites,"WASD move   drag camera   E talk   I inventory   K cultivation   M map",22,20);
+        if(!panel.isEmpty()){
+            String[] lines=panel.split("\\n");
+            for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*0.26f,h*0.69f-i*32);
+        }
+        sprites.end();
+        Gdx.gl.glDisable(GL20.GL_BLEND);
+    }
+    @Override public void resize(int width,int height){
+        if(camera!=null){camera.viewportWidth=width;camera.viewportHeight=height;camera.update();}
+        if(sprites!=null)sprites.getProjectionMatrix().setToOrtho2D(0,0,width,height);
+        if(shapes!=null)shapes.getProjectionMatrix().setToOrtho2D(0,0,width,height);
+    }
+    @Override public void pause(){if(sound!=null)sound.setPaused(true);}
+    @Override public void resume(){if(sound!=null)sound.setPaused(false);}
+    @Override public void dispose(){
+        if(sound!=null)sound.stop();
+        if(batch!=null)batch.dispose();
+        if(font!=null)font.dispose();
+        if(sprites!=null)sprites.dispose();
+        if(shapes!=null)shapes.dispose();
+        for(Model m:models)m.dispose();
+    }
+}

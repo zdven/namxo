@@ -1,0 +1,15 @@
+# NAMXO 3D - native Android Java/libGDX
+Experimental non-commercial personal fan prototype. Not affiliated with the creators of Renegade Immortal.
+This branch contains a separate native Java/libGDX application. The legacy Godot project remains untouched.
+## Features in this commit
+Third-person camera, 360-degree character movement, Android touchscreen controls, combat, dodge, jump, monsters, NPC interactions, five connected biomes plus central cultivation sect, quests, cultivation progression, character roster data, inventory, minimap and real-time synthesised original ambience, battle and footstep audio.
+Geometric graphics are temporary placeholders, NOT original donghua character models, outfits or music. The full character roster and story are not implemented.
+## Build
+Java 17, Android SDK 35 and Gradle 8.10.2.
+Run `gradle :android:assembleDebug`; resulting APK: `android/build/outputs/apk/debug/android-debug.apk`.
+Run `gradle :desktop:run` for desktop.
+GitHub Actions workflow: NAMXO Native 3D.
+## Controls
+Desktop: WASD, mouse dragging to orbit camera, Space attack, Shift dodge, J jump, E interact, I inventory, K cultivation, M map.
+Android: left virtual pad movement, right Attack, Dodge, Jump, Talk and camera swipe.
+Character likeness requires separately created or properly licensed 3D assets.
