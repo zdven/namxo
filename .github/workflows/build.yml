@@ -1,8 +1,6 @@
-name: Android APK
+name: LEGACY Godot APK - not Java NAMXO
 on:
   workflow_dispatch:
-  push:
-    branches: [namxo-3d]
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -53,6 +51,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: namxo-castle-debug
+          name: LEGACY-GODOT-not-NAMXO-JAVA
           path: build/
           if-no-files-found: error
