@@ -421,8 +421,8 @@ public final class NamxoGame extends ApplicationAdapter {
         if(Gdx.input.isKeyPressed(Input.Keys.S))y-=1;
         float l=(float)Math.sqrt(x*x+y*y);
         if(l>1){x/=l;y/=l;}
-        if(action(Input.Keys.V,touchedMeditate))meditationToggle();
-        if(action(Input.Keys.F,touchedDiscover))discoverFortune();
+        if(action(Input.Keys.V,touchedMeditate&&Gdx.input.justTouched()))meditationToggle();
+        if(action(Input.Keys.F,touchedDiscover&&Gdx.input.justTouched()))discoverFortune();
         if(journey.meditating()){
             avatarMoving=false;
             joyX=joyY=0;
