@@ -53,6 +53,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private Model treeTrunk, treeTop, stone, demon, villager, crystal;
     private Vector3 pos=new Vector3(0,0,0);
     private float camYaw=0.2f, camPitch=0.32f, hp=100, qi=100, stamina=100, xp=0, time=0, attackTimer=0, dodgeTimer=0, hitTimer=0;
+    private float riftCooldown;
     private int realm=1,gold=0,kills=0,chapter=1;
     private static final String[] QUALITY_NAMES={"LOW","MEDIUM","HIGH","ULTRA"};
     private static final int[] FPS_LEVELS={30,45,60,90,120,0};
@@ -61,7 +62,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private float drawRange=65;
     private float objectDensity=0.76f;
     private String notice="Find the sect elder and begin your cultivation", panel="";
-    private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk;
+    private boolean touchedAttack,touchedJump,touchedDodge,touchedTalk,touchedRift;
     private int joystickPointer=-1,cameraPointer=-1;
     private float joyX,joyY,lastCamX,lastCamY;
     private boolean bossAwake=false;
@@ -208,6 +209,34 @@ public final class NamxoGame extends ApplicationAdapter {
             }
         }
     }
+    private void castRift(){
+        if(!panel.isEmpty()||riftCooldown>0||qi<35)return;
+        qi-=35;
+        riftCooldown=12;
+        combatEffects.rift(pos);
+        sound.effect(4);
+        int struck=0;
+        for(Thing t:things){
+            if(t.kind!=2||t.health<=0||t.pos.dst2(pos)>56.25f)continue;
+            t.health-=65+realm*11;
+            combatEffects.hit(t.pos,t.health<=0);
+            struck++;
+            if(t.health<=0){
+                kills++;
+                gold+=12;
+                xp+=19;
+                if(xp>=realm*50){
+                    xp=0;
+                    realm++;
+                    hp=100;
+                    qi=100;
+                    combatEffects.ascend(pos);
+                }
+            }
+        }
+        save.putInteger("gold",gold).putInteger("realm",realm).putInteger("kills",kills).flush();
+        notice="VOID RIFT - "+struck+" enemies struck";
+    }
     private void interact() {
         if(!panel.isEmpty()){panel="";return;}
         for(Thing t:things) {
@@ -239,6 +268,7 @@ public final class NamxoGame extends ApplicationAdapter {
         float l=(float)Math.sqrt(x*x+y*y);
         if(l>1){x/=l;y/=l;}
         if(action(Input.Keys.SPACE,touchedAttack))attack();
+        if(action(Input.Keys.Q,touchedRift))castRift();
         if(action(Input.Keys.E,touchedTalk))interact();
         if(action(Input.Keys.SHIFT_LEFT,touchedDodge)&&stamina>18){dodgeTimer=0.25f;stamina-=18;combatEffects.dodge(pos);sound.effect(2);}
         if(action(Input.Keys.J,touchedJump)&&qi>10){qi-=10;hitTimer=0.32f;sound.effect(3);}
@@ -303,7 +333,7 @@ public final class NamxoGame extends ApplicationAdapter {
         panel=settingsText();
     }
     private void touch() {
-        touchedAttack=touchedDodge=touchedJump=touchedTalk=false;
+        touchedAttack=touchedDodge=touchedJump=touchedTalk=touchedRift=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         if(Gdx.input.justTouched()){
             float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
@@ -330,6 +360,8 @@ public final class NamxoGame extends ApplicationAdapter {
                 joystickPointer=i;
                 joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
                 joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
+            } else if(x>w*.59f&&x<w*.71f&&y>h*.19f&&y<h*.39f){
+                touchedRift=true;
             } else if(x>w*0.68f&&y<h*0.42f) {
                 if(y>h*0.2f&&x>w*0.84f)touchedAttack=true;
                 else if(x>w*0.85f)touchedDodge=true;
@@ -352,6 +384,7 @@ public final class NamxoGame extends ApplicationAdapter {
     @Override public void render(){
         float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
         time+=dt;
+        riftCooldown=Math.max(0,riftCooldown-dt);
         combatEffects.update(dt);
         touch();
         input(dt);
@@ -401,6 +434,7 @@ public final class NamxoGame extends ApplicationAdapter {
         round(w*0.9f,h*0.105f,34,new Color(0.29f,0.32f,0.48f,0.78f));
         round(w*0.75f,h*0.11f,32,new Color(0.3f,0.34f,0.47f,0.78f));
         round(w*0.77f,h*0.29f,32,new Color(0.34f,0.36f,0.52f,0.75f));
+        round(w*0.65f,h*0.29f,35,new Color(0.40f,0.22f,0.55f,0.85f));
         if(!panel.isEmpty()){shapes.setColor(0.03f,0.04f,0.1f,0.92f);shapes.rect(w*0.22f,h*0.24f,w*0.56f,h*0.51f);}
         shapes.end();
         sprites.begin();
@@ -417,7 +451,9 @@ public final class NamxoGame extends ApplicationAdapter {
         font.draw(sprites,"DODGE",w*0.867f,h*0.105f);
         font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
         font.draw(sprites,"TALK",w*0.745f,h*0.29f);
-        font.draw(sprites,"WASD move   drag camera   E talk   I inventory   K cultivation   M map",22,20);
+        font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
+        font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
+        font.draw(sprites,"WASD move   Q Void Rift   E talk   I inventory   K cultivation   M map",22,20);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
             for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*0.26f,h*0.69f-i*32);
