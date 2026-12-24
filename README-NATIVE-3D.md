@@ -16,3 +16,12 @@ Character likeness requires separately created or properly licensed 3D assets.
 
 ## Video settings
 Tap SETTINGS at the upper right, or press F3/O. Tap FPS CAP to cycle 30/45/60/90/120/Unlimited, GRAPHICS to cycle Low/Medium/High/Ultra, SHOW FPS to toggle the counter. Settings persist. Graphics adjusts draw distance and scenery density, not true texture resolution or shadows. FPS caps are best-effort on Android.
+
+## Credits and attribution
+- zaidev — NAMXO fan project creator and developer.
+- reyy — NAMXO development collaborator.
+- Original source material: **Renegade Immortal / Xian Ni (仙逆)**, based on the novel by **Er Gen (耳根)**.
+- Donghua adaptation and associated character designs, dialogue, soundtrack, visuals, and other protected materials belong to their respective creators and rights holders.
+- NAMXO is an **unofficial, non-commercial personal fan prototype**. It is not endorsed, sponsored, licensed, or affiliated with the original creators or rights holders. Attribution does **not** grant permission to reuse protected material.
+- Current 3D models and audio are placeholders/procedural; no claim is made that official assets are included.
+- In-game credits: press **C** or tap **CREDITS** in the upper-right HUD.
