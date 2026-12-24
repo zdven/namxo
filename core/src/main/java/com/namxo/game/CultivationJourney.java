@@ -38,6 +38,11 @@ public final class CultivationJourney {
     private final int rootIndex;
     private final int affinity;
     private final int fortune;
+    private int evolvedRoot;
+    private int evolutionLevel;
+    private int spiritEssence;
+    private final Vector3 secretEntrance=new Vector3();
+    private boolean secretTrialCompleted;
     private int discovered;
     private int luckyFinds;
     private float meditationTime;
@@ -70,17 +75,57 @@ public final class CultivationJourney {
         rootIndex=chosen;
         affinity=35+destiny.nextInt(61);
         fortune=1+destiny.nextInt(100);
+        evolvedRoot=storage.getInteger("root_evolved_type",rootIndex);
+        if(evolvedRoot<0||evolvedRoot>=ROOTS.length)evolvedRoot=rootIndex;
+        evolutionLevel=storage.getInteger("root_evolution_level",0);
+        spiritEssence=storage.getInteger("spirit_essence",0);
+        secretTrialCompleted=storage.getBoolean("secret_trial_complete",false);
+        int site=destiny.nextInt(LOCATIONS.length);
+        float angle=destiny.nextFloat()*6.2831853f;
+        secretEntrance.set(LOCATIONS[site][0]+(float)Math.cos(angle)*17f,0,
+            LOCATIONS[site][1]+(float)Math.sin(angle)*17f);
         discovered=storage.getInteger("fortune_discovered",0);
         luckyFinds=storage.getInteger("lucky_finds",0);
         meditationCycles=storage.getInteger("meditation_cycles",0);
         for(int i=0;i<found.length;i++)found[i]=storage.getBoolean("fortune_"+i,false);
     }
-    public String spiritRoot(){return ROOTS[rootIndex];}
-    public int rootAffinity(){return affinity;}
+    public String spiritRoot(){return ROOTS[evolvedRoot];}
+    public int rootAffinity(){return Math.min(100,affinity+evolutionLevel*5);}
+    public int evolutionLevel(){return evolutionLevel;}
+    public int spiritEssence(){return spiritEssence;}
+    public int evolutionCost(){return 3+evolutionLevel*3;}
+    public boolean canEvolve(){return evolutionLevel<3&&spiritEssence>=evolutionCost();}
+    public boolean evolve(){
+        if(!canEvolve())return false;
+        spiritEssence-=evolutionCost();
+        evolutionLevel++;
+        if(evolutionLevel==1&&evolvedRoot<6)evolvedRoot=6+(int)Math.floorMod(destinySeed,3L);
+        if(evolutionLevel==2)evolvedRoot=9;
+        if(evolutionLevel==3)evolvedRoot=Math.floorMod(destinySeed,2L)==0?10:11;
+        storage.putInteger("root_evolution_level",evolutionLevel)
+            .putInteger("root_evolved_type",evolvedRoot)
+            .putInteger("spirit_essence",spiritEssence).flush();
+        lastEvent="Spirit root awakened: "+spiritRoot();
+        return true;
+    }
+    public Vector3 secretEntrance(){return new Vector3(secretEntrance);}
+    public boolean secretTrialCompleted(){return secretTrialCompleted;}
+    public boolean nearSecret(Vector3 p){return p.dst2(secretEntrance)<16f;}
+    public Reward secretTrial(Vector3 p,int realm){
+        if(secretTrialCompleted||!nearSecret(p)||realm<2)return null;
+        secretTrialCompleted=true;
+        spiritEssence+=3;
+        luckyFinds++;
+        lastEvent="SECRET REALM: Forgotten Immortal Trial";
+        storage.putBoolean("secret_trial_complete",true)
+            .putInteger("spirit_essence",spiritEssence)
+            .putInteger("lucky_finds",luckyFinds).flush();
+        return new Reward(90+realm*15,160,85,lastEvent);
+    }
     public int fortuneScore(){return fortune;}
     public String destinyCode(){return Long.toHexString(destinySeed).toUpperCase();}
     public float cultivationMultiplier(){
-        return (0.65f+affinity/100f)*(rootIndex>=10?1.22f:1f);
+        return (0.65f+rootAffinity()/100f)*(evolvedRoot>=10?1.22f:1f);
     }
     public int shrineCount(){return found.length;}
     public boolean shrineFound(int index){return found[index];}
@@ -145,6 +190,7 @@ public final class CultivationJourney {
         if(i<0||found[i])return null;
         found[i]=true;
         discovered++;
+        spiritEssence+=1;
         Random roll=new Random(destinySeed^((long)(i+1)*0xD1B54A32D192ED03L));
         boolean rare=roll.nextFloat()<(0.12f+fortune*.0027f);
         int xp=Math.round((rare?85:32)*cultivationMultiplier());
@@ -155,6 +201,7 @@ public final class CultivationJourney {
         lastEvent=message;
         storage.putBoolean("fortune_"+i,true)
             .putInteger("fortune_discovered",discovered)
+            .putInteger("spirit_essence",spiritEssence)
             .putInteger("lucky_finds",luckyFinds).flush();
         return new Reward(xp,gold,qi,message);
     }
