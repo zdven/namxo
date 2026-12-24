@@ -45,6 +45,7 @@ public final class NamxoGame extends ApplicationAdapter {
     private BitmapFont font;
     private SpriteBatch sprites;
     private ShapeRenderer shapes;
+    private CultivationHud mobileHud;
     private CultivatorAvatar avatar;
     private AtmosphericWorld atmosphericWorld;
     private float avatarFacing;
@@ -118,6 +119,7 @@ public final class NamxoGame extends ApplicationAdapter {
         font=new BitmapFont();
         font.getData().setScale(1.25f);
         shapes=new ShapeRenderer();
+        mobileHud=new CultivationHud();
         save=Gdx.app.getPreferences("namxo-3d");
         quality=MathUtils.clamp(save.getInteger("quality",2),0,3);
         fpsIndex=MathUtils.clamp(save.getInteger("fps_index",2),0,FPS_LEVELS.length-1);
@@ -563,60 +565,69 @@ public final class NamxoGame extends ApplicationAdapter {
         touchedMeditate=touchedDiscover=touchedEvolve=false;
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         if(Gdx.input.justTouched()){
-            float touchX=Gdx.input.getX(),touchY=Gdx.graphics.getHeight()-Gdx.input.getY();
+            float x=Gdx.input.getX(),y=h-Gdx.input.getY();
             if(panel.startsWith("VIDEO SETTINGS")){
-                float row=(h*0.69f-touchY)/32f;
-                if(row>0.35f&&row<1.75f){nextFps();return;}
+                float row=(h*.69f-y)/32f;
+                if(row>.35f&&row<1.75f){nextFps();return;}
                 if(row>=1.75f&&row<2.8f){nextQuality();return;}
                 if(row>=2.8f&&row<4.25f){showFps=!showFps;applyVideoSettings();panel=settingsText();return;}
-                if(touchX>w*0.76f||touchY<h*0.24f){panel="";return;}
-            } else if(touchX>w-280&&touchX<w-120&&touchY>h-70){
+                if(x>w*.78f||y<h*.24f){panel="";return;}
+            }else if(x>w-205&&x<w-110&&y>h-64){
                 toggleCredits();
                 return;
-            } else if(touchX>w-112&&touchY>h-115){
+            }else if(x>w-108&&y>h-64){
                 toggleSettings();
                 return;
             }
         }
-        int oldJoy=joystickPointer;
+        if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS")||!panel.isEmpty()){
+            joyX=joyY=0;
+            joystickPointer=cameraPointer=-1;
+            return;
+        }
+        int previousJoy=joystickPointer;
+        int previousCamera=cameraPointer;
         joystickPointer=-1;
-        for(int i=0;i<5;i++){
-            if(!Gdx.input.isTouched(i))continue;
-            float x=Gdx.input.getX(i),y=h-Gdx.input.getY(i);
-            if(x<w*0.34f&&y<h*0.4f){
-                joystickPointer=i;
-                joyX=MathUtils.clamp((x-w*0.14f)/(w*0.095f),-1,1);
-                joyY=MathUtils.clamp((y-h*0.18f)/(h*0.16f),-1,1);
-            } else if(x>w*.49f&&x<w*.59f&&y>h*.21f&&y<h*.34f){
-                touchedEvolve=true;
-            } else if(x>w*.34f&&x<w*.48f&&y>h*.21f&&y<h*.34f){
-                touchedMeditate=true;
-            } else if(x>w*.28f&&x<w*.38f&&y>h*.06f&&y<h*.19f){
-                touchedDiscover=true;
-            } else if(x>w*.38f&&x<w*.49f&&y>h*.055f&&y<h*.19f){
-                touchedUltimate=true;
-            } else if(x>w*.50f&&x<w*.61f&&y>h*.055f&&y<h*.19f){
-                touchedSword=true;
-            } else if(x>w*.59f&&x<w*.71f&&y>h*.19f&&y<h*.39f){
-                touchedRift=true;
-            } else if(x>w*0.68f&&y<h*0.42f) {
-                if(y>h*0.2f&&x>w*0.84f)touchedAttack=true;
-                else if(x>w*0.85f)touchedDodge=true;
-                else if(y<h*0.21f)touchedJump=true;
-                else touchedTalk=true;
-            }else if(x>w*0.38f&&x<w*0.7f) {
-                if(cameraPointer==i){
-                    camYaw+=(x-lastCamX)*0.006f;
-                    camPitch=MathUtils.clamp(camPitch+(y-lastCamY)*0.003f,0.12f,0.85f);
+        cameraPointer=-1;
+        for(int pointer=0;pointer<5;pointer++){
+            if(!Gdx.input.isTouched(pointer))continue;
+            float x=Gdx.input.getX(pointer),y=h-Gdx.input.getY(pointer);
+            if(x<w*.245f&&y<h*.38f&&joystickPointer==-1){
+                joystickPointer=pointer;
+                float range=Math.min(56f,h*.105f)*.58f;
+                joyX=MathUtils.clamp((x-w*.13f)/range,-1,1);
+                joyY=MathUtils.clamp((y-h*.16f)/range,-1,1);
+                continue;
+            }
+            int hit=mobileHud.hit(x,y,w,h);
+            if(hit!=0){
+                switch(hit){
+                    case CultivationHud.MEDITATE:touchedMeditate=true;break;
+                    case CultivationHud.FIND:touchedDiscover=true;break;
+                    case CultivationHud.ROOT:touchedEvolve=true;break;
+                    case CultivationHud.RIFT:touchedRift=true;break;
+                    case CultivationHud.SWORD:touchedSword=true;break;
+                    case CultivationHud.ULTIMATE:touchedUltimate=true;break;
+                    case CultivationHud.JUMP:touchedJump=true;break;
+                    case CultivationHud.DODGE:touchedDodge=true;break;
+                    case CultivationHud.TALK:touchedTalk=true;break;
+                    case CultivationHud.ATTACK:touchedAttack=true;break;
+                    default:break;
                 }
-                cameraPointer=i;
+                continue;
+            }
+            if(x>w*.26f&&y>h*.35f&&y<h*.88f&&cameraPointer==-1){
+                if(previousCamera==pointer){
+                    camYaw+=(x-lastCamX)*.006f;
+                    camPitch=MathUtils.clamp(camPitch+(y-lastCamY)*.003f,.12f,.85f);
+                }
+                cameraPointer=pointer;
                 lastCamX=x;
                 lastCamY=y;
             }
         }
-        if(panel.startsWith("VIDEO SETTINGS")||panel.startsWith("CREDITS")){joyX=joyY=0;joystickPointer=-1;cameraPointer=-1;return;}
-        if(joystickPointer==-1){joyX=joyY=0;}
-        if(oldJoy!=-1&&joystickPointer==-1)audioCooldown=0;
+        if(joystickPointer==-1)joyX=joyY=0;
+        if(previousJoy!=-1&&joystickPointer==-1)audioCooldown=0;
     }
     @Override public void render(){
         float dt=Math.min(Gdx.graphics.getDeltaTime(),0.04f);
@@ -701,58 +712,45 @@ public final class NamxoGame extends ApplicationAdapter {
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         Gdx.gl.glEnable(GL20.GL_BLEND);
         shapes.begin(ShapeRenderer.ShapeType.Filled);
-        shapes.setColor(0.045f,0.055f,0.12f,0.85f);
-        shapes.rect(0,h-73,w,73);
-        shapes.setColor(Color.valueOf("7d314c"));shapes.rect(20,h-40,170*hp/100f,8);
-        shapes.setColor(Color.valueOf("5479b9"));shapes.rect(20,h-57,170*qi/100f,7);
-        round(w*0.14f,h*0.18f,57,new Color(0.14f,0.15f,0.25f,0.6f));
-        round(w*0.14f+joyX*30,h*0.18f+joyY*30,26,new Color(0.46f,0.45f,0.68f,0.72f));
-        round(w*0.91f,h*0.28f,48,new Color(0.48f,0.24f,0.4f,0.78f));
-        round(w*0.9f,h*0.105f,34,new Color(0.29f,0.32f,0.48f,0.78f));
-        round(w*0.75f,h*0.11f,32,new Color(0.3f,0.34f,0.47f,0.78f));
-        round(w*0.77f,h*0.29f,32,new Color(0.34f,0.36f,0.52f,0.75f));
-        round(w*0.65f,h*0.29f,35,new Color(0.40f,0.22f,0.55f,0.85f));
-        round(w*0.55f,h*0.12f,35,new Color(0.26f,0.37f,0.55f,0.83f));
-        round(w*0.44f,h*0.12f,35,new Color(0.48f,0.24f,0.44f,0.83f));
-        round(w*.40f,h*.28f,31,new Color(.23f,.40f,.48f,.82f));
-        round(w*.54f,h*.28f,31,new Color(.31f,.39f,.29f,.84f));
-        round(w*.32f,h*.115f,31,new Color(.42f,.37f,.25f,.82f));
+        shapes.setColor(.055f,.064f,.070f,.84f);
+        shapes.rect(0,h-72,w,72);
+        shapes.setColor(.22f,.22f,.21f,.85f);
+        shapes.rect(16,h-44,175,9);
+        shapes.rect(16,h-60,175,7);
+        shapes.setColor(.70f,.35f,.35f,1f);
+        shapes.rect(16,h-44,175*MathUtils.clamp(hp/100f,0,1),9);
+        shapes.setColor(.49f,.71f,.78f,1f);
+        shapes.rect(16,h-60,175*MathUtils.clamp(qi/100f,0,1),7);
         if(boss.engaged()){
-            shapes.setColor(Color.DARK_GRAY);shapes.rect(w*.27f,h*.80f,w*.46f,16);
-            shapes.setColor(boss.phase()==2?Color.valueOf("a43f85"):Color.valueOf("8f5075"));
-            shapes.rect(w*.27f,h*.80f,w*.46f*boss.health()/boss.maxHealth(),16);
+            shapes.setColor(.15f,.13f,.16f,.86f);
+            shapes.rect(w*.29f,h*.80f,w*.42f,15);
+            shapes.setColor(boss.phase()==2?Color.valueOf("af4869"):Color.valueOf("b28b67"));
+            shapes.rect(w*.29f,h*.80f,w*.42f*boss.health()/boss.maxHealth(),15);
         }
-        if(!panel.isEmpty()){shapes.setColor(0.03f,0.04f,0.1f,0.92f);shapes.rect(w*0.22f,h*0.24f,w*0.56f,h*0.51f);}
+        mobileHud.shapes(shapes,w,h,joyX,joyY,journey.meditating(),riftCooldown,swordCooldown,ultimateCooldown);
+        if(!panel.isEmpty()){
+            shapes.setColor(.05f,.06f,.07f,.94f);
+            shapes.rect(w*.19f,h*.24f,w*.62f,h*.53f);
+        }
         shapes.end();
         sprites.begin();
-        font.setColor(Color.WHITE);
-        font.draw(sprites,"NAMXO  /  "+zones[zone()],20,h-13);
-        font.draw(sprites,"SETTINGS [F3]",w-150,h-18);
-        font.draw(sprites,"CREDITS [C]",w-290,h-18);
-        if(showFps)font.draw(sprites,"FPS "+Gdx.graphics.getFramesPerSecond(),w-150,h-46);
-        font.draw(sprites,"HP "+(int)hp,200,h-38);
-        font.draw(sprites,"QI "+(int)qi,200,h-57);
-        font.draw(sprites,"Realm "+realm+"  /  Gold "+gold+"  /  Souls "+kills,20,h-88);
-        font.draw(sprites,"CHAPTER "+chapter+"  -  "+notice,20,h-108);
-        font.draw(sprites,"ATTACK",w*0.877f,h*0.28f);
-        font.draw(sprites,"DODGE",w*0.867f,h*0.105f);
-        font.draw(sprites,"JUMP",w*0.735f,h*0.11f);
-        font.draw(sprites,"TALK",w*0.745f,h*0.29f);
-        font.draw(sprites,journey.meditating()?"STOP V":"MEDIT V",w*.367f,h*.28f);
-        font.draw(sprites,"FIND F",w*.293f,h*.115f);
-        font.draw(sprites,"ROOT B",w*.51f,h*.28f);
-        font.draw(sprites,riftCooldown>0?"RIFT "+(int)Math.ceil(riftCooldown):"RIFT Q",w*0.616f,h*0.29f);
-        font.draw(sprites,"QI 35 / CD 12s",w*0.60f,h*0.19f);
-        font.draw(sprites,ultimateCooldown>0?"ULT "+(int)Math.ceil(ultimateCooldown):"ULT T",w*.417f,h*.12f);
-        if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN - PHASE "+boss.phase()+(boss.warning()?"  INCOMING ATTACK!":""),w*.3f,h*.86f);
-        font.draw(sprites,swordCooldown>0?"SWORD "+(int)Math.ceil(swordCooldown):"SWORD R",w*0.518f,h*0.12f);
-        if(Gdx.app.getType()!=com.badlogic.gdx.Application.ApplicationType.Android)font.draw(sprites,"WASD  /  V Meditate  /  F Explore  /  B Root  /  Q Rift  /  R Swords",20,20);
-        font.draw(sprites,"Root "+journey.spiritRoot()+" Lv"+journey.evolutionLevel()+"  /  Fortune "+journey.fortuneScore()+"  /  Heritage "+journey.discovered()+"/"+journey.shrineCount(),w*.35f,h-88);
-        if(inSecretRealm)font.draw(sprites,"SECRET REALM: Defeat wardens - return to altar and press F",w*.27f,h*.78f);
-        if(journey.meditating())font.draw(sprites,"MEDITATION "+(int)(journey.meditationProgress()*100)+"% - Stay still",w*.32f,h*.73f);
+        font.setColor(Color.valueOf("f0e8db"));
+        font.draw(sprites,"NAMXO / "+zones[zone()],16,h-13);
+        font.draw(sprites,"HP "+(int)hp,199,h-34);
+        font.draw(sprites,"QI "+(int)qi,199,h-52);
+        font.draw(sprites,"CREDITS",w-201,h-21);
+        font.draw(sprites,"SETTINGS",w-100,h-21);
+        if(showFps)font.draw(sprites,Gdx.graphics.getFramesPerSecond()+" FPS",w-99,h-47);
+        font.draw(sprites,"REALM "+realm+"  /  "+gold+" GOLD  /  "+kills+" SOULS",17,h-92);
+        font.draw(sprites,notice,17,h-114);
+        font.draw(sprites,"ROOT "+journey.spiritRoot()+"  /  FORTUNE "+journey.fortuneScore(),w*.48f,h-91);
+        if(boss.engaged())font.draw(sprites,"ANCIENT GUARDIAN  /  PHASE "+boss.phase()+(boss.warning()?"  /  DODGE!":""),w*.30f,h*.85f);
+        mobileHud.labels(font,sprites,w,h,journey.meditating(),riftCooldown,swordCooldown,ultimateCooldown);
+        if(journey.meditating())font.draw(sprites,"MEDITATING  "+(int)(journey.meditationProgress()*100)+"%",w*.42f,h*.68f);
+        if(inSecretRealm)font.draw(sprites,"SECRET REALM / DEFEAT WARDENS, RETURN TO ALTAR",w*.26f,h*.76f);
         if(!panel.isEmpty()){
             String[] lines=panel.split("\\n");
-            for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*0.26f,h*0.69f-i*32);
+            for(int i=0;i<lines.length;i++)font.draw(sprites,lines[i],w*.22f,h*.71f-i*32);
         }
         sprites.end();
         Gdx.gl.glDisable(GL20.GL_BLEND);
